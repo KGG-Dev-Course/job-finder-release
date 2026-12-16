@@ -1,6 +1,6 @@
 {
   "sourceDir": "../generator5",
-  "branch": "main",
+  "branch": "dev",
   "macWorkflow": "build-mac.yml",
   "includePortable": true,
   "includeMouseServer": true,
