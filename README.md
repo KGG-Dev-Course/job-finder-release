@@ -19,18 +19,18 @@ Job Finder finds jobs, applies to them and keeps track of every application. It 
 ## Download
 
 <!-- release:downloads -->
-**Latest release: [v2.0.1](https://github.com/KGG-Dev-Course/job-finder-release/releases/tag/v2.0.1)** — 2026-12-17
+**Latest release: [v2.0.2](https://github.com/KGG-Dev-Course/job-finder-release/releases/tag/v2.0.2)** — 2026-12-17
 
 | Download | For | Version |
 |---|---|---|
-| [Job-Finder-Setup-2.0.1.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Job-Finder-Setup-2.0.1.exe) | Windows 10 / 11 — installer (recommended) | 2.0.1 |
-| [Job-Finder-2.0.1-portable.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Job-Finder-2.0.1-portable.exe) | Windows 10 / 11 — portable, no install | 2.0.1 |
-| [Job-Finder-2.0.1-mac-arm64.dmg](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Job-Finder-2.0.1-mac-arm64.dmg) | Mac with Apple chip (M1, M2, M3, M4…) | 2.0.1 |
-| [Job-Finder-2.0.1-mac-x64.dmg](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Job-Finder-2.0.1-mac-x64.dmg) | Mac with Intel chip | 2.0.1 |
-| [Mouse-Server-Setup-1.0.0.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Mouse-Server-Setup-1.0.0.exe) | Windows — optional, real mouse clicks for Site Bidder | 1.0.0 |
-| [Site-Bidder-1.25.1.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Site-Bidder-1.25.1.zip) | Chrome extension — Site Bidder | 1.25.1 |
-| [Job-Link-Scraper-2.8.1.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Job-Link-Scraper-2.8.1.zip) | Chrome extension — Job Link Scraper | 2.8.1 |
-| [Mail-Box-1.1.0.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.1/Mail-Box-1.1.0.zip) | Chrome extension — Mail Box | 1.1.0 |
+| [Job-Finder-Setup-2.0.2.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Job-Finder-Setup-2.0.2.exe) | Windows 10 / 11 — installer (recommended) | 2.0.2 |
+| [Job-Finder-2.0.2-portable.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Job-Finder-2.0.2-portable.exe) | Windows 10 / 11 — portable, no install | 2.0.2 |
+| [Job-Finder-2.0.2-mac-arm64.dmg](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Job-Finder-2.0.2-mac-arm64.dmg) | Mac with Apple chip (M1, M2, M3, M4…) | 2.0.2 |
+| [Job-Finder-2.0.2-mac-x64.dmg](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Job-Finder-2.0.2-mac-x64.dmg) | Mac with Intel chip | 2.0.2 |
+| [Mouse-Server-Setup-1.0.0.exe](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Mouse-Server-Setup-1.0.0.exe) | Windows — optional, real mouse clicks for Site Bidder | 1.0.0 |
+| [Site-Bidder-1.26.0.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Site-Bidder-1.26.0.zip) | Chrome extension — Site Bidder | 1.26.0 |
+| [Job-Link-Scraper-2.8.1.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Job-Link-Scraper-2.8.1.zip) | Chrome extension — Job Link Scraper | 2.8.1 |
+| [Mail-Box-1.1.0.zip](https://github.com/KGG-Dev-Course/job-finder-release/releases/download/v2.0.2/Mail-Box-1.1.0.zip) | Chrome extension — Mail Box | 1.1.0 |
 <!-- /release:downloads -->
 
 Older versions are on the [Releases](../../releases) page.

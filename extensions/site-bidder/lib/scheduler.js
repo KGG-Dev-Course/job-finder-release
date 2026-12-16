@@ -1,6 +1,8 @@
 // Runs Job Finder's Auto-bid schedule for this device (lib/schedule.js), in the background worker.
-// Auto-bid itself runs in the side panel (sidepanel.js), so the panel must be open there; this
-// tells it when to start and stop, over runtime messages { type: "jf-sched", action, windowId }:
+// Auto-bid itself runs in the side panel (sidepanel.js); this tells it when to start and stop, over
+// runtime messages { type: "jf-sched", action, windowId }. With no side panel open, it opens the
+// panel's page as a window of its own to run in (the "runner", below: Chrome opens a side panel only
+// for a click of the person):
 //   status                        → { on, stopping, sched, busy, windowId }
 //   start { key, work, max }      → { ok } | { noLinks, message } | { error }   (no confirmation asked)
 //   stop { key, message }         → { ok }   (it ends after the step running now)
@@ -8,16 +10,19 @@
 // byHand }, read here (the worker may have been stopped meanwhile).
 //
 //   - About every 30 s: POST /api/bidder/schedule { status } → { schedule } (kept in "bidSchedule").
-//   - At the start time: Job Finder must be reachable and ready, the side panel open, and no
-//     Auto-bid started by hand running (else it waits, until the end time). Then each work of the
+//   - At the start time: Job Finder must be reachable and ready, and no Auto-bid started by hand
+//     running (else it waits, until the end time); no side panel open: the runner is opened. Then each work of the
 //     window, in order: Auto-bid of one job site's project links, with its minimum match and most links.
 //   - An Auto-bid that ends (no more links, or its most links) makes room for the next work.
 //     Stopped because Job Finder was lost: started again once it is back (option "resume", 3 times).
 //   - All work done, or the end time is over (Auto-bid is stopped after the step running now): the
-//     side panel's window is minimized (option "hide") and the window is done for the day.
-//   - Stop pressed on a scheduled Auto-bid (panel or Job Finder): the rest of that window is skipped.
+//     runner is closed, the side panel's window is minimized (option "hide") and the window is done
+//     for the day.
+//   - Stop pressed on a scheduled Auto-bid (panel or Job Finder), or the runner closed by hand: the
+//     rest of that window is skipped.
 //
-// Storage: bidSchedRun (the window running now), bidSchedDone ({ [key]: ended at }), bidSchedLast.
+// Storage: bidSchedRun (the window running now), bidSchedDone ({ [key]: ended at }), bidSchedLast,
+// bidRunner (the runner open now), bidRunnerClosed (the runner was closed by hand).
 import { api } from "./api.js";
 import { normalize, activeWindow, nextWindow, windowOf, clock as clockIn, when } from "./schedule.js";
 
@@ -27,6 +32,8 @@ const RESTARTS = 3;
 const KEEP_DONE_MS = 3 * 86_400_000;
 const ALARM = "jf-schedule";
 const ALARM_AT = "jf-schedule-at";
+const RUNNER_WIDTH = 420; // about a side panel's
+const RUNNER_WAIT_MS = 20_000; // the longest a new runner is waited for to answer
 
 const get = async (key) => (await chrome.storage.local.get(key))[key];
 // The schedule's timezone, for the times in its messages (set each time it is looked at).
@@ -107,10 +114,115 @@ async function findPanel(prefer = null) {
 
 const toPanel = (windowId, msg) => chrome.runtime.sendMessage({ type: "jf-sched", windowId, ...msg }).catch(() => null);
 
-/** Its window in front (Auto-bid works on that window's active tab; a minimized one isn't drawn). */
+/** Its window in front (Auto-bid works on that window's active tab; a minimized one isn't drawn), and its runner. */
 async function showWindow(windowId) {
-  const w = await chrome.windows.get(windowId).catch(() => null);
-  if (w?.state === "minimized") await chrome.windows.update(windowId, { state: "normal", focused: true }).catch(() => {});
+  const r = await get("bidRunner");
+  for (const id of [r?.target === windowId ? r.windowId : null, windowId]) {
+    if (id == null) continue;
+    const w = await chrome.windows.get(id).catch(() => null);
+    if (w?.state === "minimized") await chrome.windows.update(id, { state: "normal", focused: id === windowId }).catch(() => {});
+  }
+}
+
+/** A panel that answers, within RUNNER_WAIT_MS (a runner just opened is still loading). */
+async function waitPanel(windowId) {
+  const until = Date.now() + RUNNER_WAIT_MS;
+  for (;;) {
+    const p = await findPanel(windowId);
+    if (p || Date.now() > until) return p;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+/* ---------- the runner: the side panel's page in a window of its own ---------- */
+// Chrome opens a side panel only for a click of the person (chrome.sidePanel.open needs a user
+// gesture), so a window that starts with no panel open opens sidepanel.html?window=<id> as a popup
+// window: it bids in that browser window's tabs, as that window's side panel would. It is laid out
+// like one: the browser window is made narrower and the runner stands on its right (pages are not
+// covered, the real mouse never clicks on it). It is closed when the schedule's window ends, and the
+// browser window gets its size back. bidRunner: { windowId, target, bounds, closing? }.
+
+/** The runner open now, or null. */
+async function runnerAlive() {
+  const r = await get("bidRunner");
+  if (!r) return null;
+  if (await chrome.windows.get(r.windowId).catch(() => null)) return r;
+  await chrome.storage.local.remove("bidRunner");
+  return null;
+}
+
+/** The browser window to bid in: `prefer`, else the last used one, else any, else a new one. */
+async function targetWindow(prefer) {
+  const ok = (w) => w?.id != null && w.type === "normal";
+  let w = prefer != null ? await chrome.windows.get(prefer).catch(() => null) : null;
+  if (!ok(w)) w = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  if (!ok(w)) w = (await chrome.windows.getAll({ windowTypes: ["normal"] }).catch(() => []))[0];
+  if (!ok(w)) w = await chrome.windows.create({ url: "about:blank", focused: true, state: "maximized" }).catch(() => null);
+  return ok(w) ? w : null;
+}
+
+/** Open the runner (once): { windowId, target } or null when it can't be. */
+async function openRunner(prefer) {
+  const had = await runnerAlive();
+  if (had) return had;
+  let target = await targetWindow(prefer);
+  if (!target) return null;
+  if (target.state === "minimized") {
+    await chrome.windows.update(target.id, { state: "normal", focused: true }).catch(() => {});
+    target = (await chrome.windows.get(target.id).catch(() => null)) || target;
+  }
+  const bounds = { state: target.state, left: target.left, top: target.top, width: target.width, height: target.height };
+  // The area it fills now (the screen, when maximized) is shared: the browser window on the left.
+  const area = { left: target.left ?? 0, top: target.top ?? 0, width: target.width ?? 1280, height: target.height ?? 800 };
+  const width = Math.max(640, area.width - RUNNER_WIDTH);
+  await chrome.windows.update(target.id, { state: "normal", left: area.left, top: area.top, width, height: area.height }).catch(() => {});
+  const runner = await chrome.windows
+    .create({ url: chrome.runtime.getURL(`sidepanel.html?window=${target.id}`), type: "popup", focused: false, left: area.left + width, top: area.top, width: RUNNER_WIDTH, height: area.height })
+    .catch(() => null);
+  if (!runner?.id) {
+    await restoreTarget({ target: target.id, bounds });
+    return null;
+  }
+  const r = { windowId: runner.id, target: target.id, bounds };
+  await chrome.storage.local.set({ bidRunner: r });
+  return r;
+}
+
+/** The browser window the runner bid in gets back the size it had. */
+async function restoreTarget(r) {
+  const b = r?.bounds;
+  if (!b || !(await chrome.windows.get(r.target).catch(() => null))) return;
+  const back = b.state === "maximized" || b.state === "fullscreen" ? { state: b.state } : { state: "normal", left: b.left, top: b.top, width: b.width, height: b.height };
+  await chrome.windows.update(r.target, back).catch(() => {});
+}
+
+/** Close the runner (the schedule's window ended). */
+async function closeRunner() {
+  const r = await get("bidRunner");
+  if (!r) return;
+  await chrome.storage.local.set({ bidRunner: { ...r, closing: true } });
+  await chrome.windows.remove(r.windowId).catch(() => {});
+  await chrome.storage.local.remove("bidRunner");
+  await restoreTarget(r);
+}
+
+/**
+ * A window was closed: the runner by hand (the rest of the schedule's window is skipped), or the
+ * browser window it bids in (then the runner is closed too, the same way).
+ */
+async function onWindowRemoved(id) {
+  const r = await get("bidRunner");
+  if (!r || r.closing) return;
+  if (r.target === id) {
+    await chrome.windows.remove(r.windowId).catch(() => {});
+    return; // its own onRemoved goes on
+  }
+  if (r.windowId !== id) return;
+  await chrome.storage.local.remove("bidRunner");
+  await restoreTarget(r);
+  const st = await get("bidSchedRun");
+  if (st) await chrome.storage.local.set({ bidRunnerClosed: { key: st.key, at: Date.now() } });
+  tickSoon();
 }
 
 /* ---------- the schedule ---------- */
@@ -121,6 +233,13 @@ async function run(sync) {
   const sched = normalize(await get("bidSchedule"));
   zone = sched.tz;
   let st = (await get("bidSchedRun")) || null;
+
+  // Its runner was closed by hand (an Auto-bid in it ended with it): the rest of this window is skipped.
+  const closed = await get("bidRunnerClosed");
+  if (closed) {
+    await chrome.storage.local.remove("bidRunnerClosed");
+    if (st && closed.key === st.key) st = await finish(st, "none", `Stopped at ${clock(closed.at)}: its Site Bidder window was closed. The rest of this window is skipped.`);
+  }
 
   if (st?.phase === "ending") st = await ending(st, sched);
   else if (st) {
@@ -174,14 +293,28 @@ async function advance(st, slot, sched) {
       next(st);
       continue;
     }
-    const panel = await findPanel(st.windowId);
+    let panel = await findPanel(st.windowId);
 
     if (st.phase === "start") {
-      if (!panel) {
-        st.message = (await panelWindows()).length
-          ? "Waiting: the Site Bidder side panel is open but doesn't answer: close it and open it again (or reload the extension)."
-          : "Waiting: open the Site Bidder side panel on this computer and leave it open (Auto-bid runs in it).";
+      if (!panel && (await panelWindows()).length) {
+        st.message = "Waiting: the Site Bidder side panel is open but doesn't answer: close it and open it again (or reload the extension).";
         return st;
+      }
+      if (!panel) {
+        // No side panel open: Auto-bid runs in a Site Bidder window of its own, once Job Finder is ready for it.
+        const why = await notReady();
+        if (why) {
+          st.message = `Waiting for Job Finder: ${why}`;
+          return st;
+        }
+        const r = await openRunner(st.windowId);
+        panel = r ? await waitPanel(r.target) : null;
+        if (!panel) {
+          st.message = r
+            ? "Waiting: the Site Bidder window opened for the schedule doesn't answer yet (close it to skip this window)."
+            : "Waiting: Site Bidder could not open its window (is Chrome open there?). Open its side panel to run Auto-bid in it.";
+          return st;
+        }
       }
       if (panel.status.on && panel.status.sched !== st.key) {
         st.message = `Waiting: an Auto-bid started by hand is running. ${workName(slot, st.workIndex)} starts when it ends.`;
@@ -261,6 +394,7 @@ async function ending(st, sched) {
 }
 
 async function finish(st, hide, message) {
+  await closeRunner();
   if (hide === "minimize" && st.windowId != null) await chrome.windows.update(st.windowId, { state: "minimized" }).catch(() => {});
   const done = (await get("bidSchedDone")) || {};
   await chrome.storage.local.set({ bidSchedDone: { ...done, [st.key]: Date.now() }, bidSchedLast: { at: Date.now(), message } });
@@ -273,12 +407,15 @@ export async function scheduleStatus() {
   const sched = normalize(bidSchedule);
   const now = Date.now();
   const nx = nextWindow(sched, now);
+  const runner = !!(await runnerAlive());
   return {
     enabled: sched.enabled,
     rev: sched.rev,
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
     zones: true, // runs a schedule in the timezone it was set in (older versions: this computer's clock)
-    panel: (await panelWindows()).length > 0,
+    panel: runner || (await panelWindows()).length > 0,
+    runner, // Auto-bid runs in the Site Bidder window the schedule opened
+    selfOpen: true, // with no side panel open, it opens that window by itself (Site Bidder 1.26+)
     current: st
       ? { startAt: st.startAt, endAt: st.endAt, work: st.workIndex + 1, works: sched.slots.find((s) => s.id === st.slotId)?.works.length || 0, site: sched.slots.find((s) => s.id === st.slotId)?.works[st.workIndex]?.site ?? "", message: st.message || "" }
       : null,
@@ -298,7 +435,11 @@ export function initScheduler() {
     if (area !== "local") return;
     if ("bidSchedule" in changes || "pilotLast" in changes) tickSoon();
     // What it does changed: Job Finder sees it at once.
-    if ("bidSchedRun" in changes || "bidSchedLast" in changes) syncSoon();
+    if ("bidSchedRun" in changes || "bidSchedLast" in changes || "bidRunner" in changes) syncSoon();
+  });
+  // In turn with the looks at the schedule: none of them sees the runner gone but not yet marked closed.
+  chrome.windows.onRemoved.addListener((id) => {
+    chain = chain.then(() => onWindowRemoved(id)).catch((e) => console.error("[Site Bidder] runner", e));
   });
   chrome.runtime.onStartup.addListener(() => tick(true));
   tick(true);

@@ -117,6 +117,16 @@ async function clickCompanyLink(jobTabId, url, { stop = () => false } = {}) {
 }
 
 /**
+ * A new tab beside the job's tab `openerTabId` (in its window: Site Bidder's own window, the
+ * schedule's, is not one tabs open in), for chrome.tabs.create.
+ */
+async function nextTo(openerTabId) {
+  if (openerTabId == null) return {};
+  const t = await chrome.tabs.get(openerTabId).catch(() => null);
+  return t ? { openerTabId, windowId: t.windowId } : {};
+}
+
+/**
  * Open a LinkedIn page in a new tab: by clicking its link on the job's tab (`jobTabId`, see
  * clickCompanyLink) when there is one, else by its address. LinkedIn may show its sign-in /
  * sign-up page (/authwall…) instead: that tab is closed and the page opened again a few seconds
@@ -138,7 +148,7 @@ async function openLinkedIn(url, { stop = () => false, openerTabId = null, jobTa
     const before = new Set((await chrome.tabs.query({}).catch(() => [])).map((t) => t.id));
     const tab =
       (await clickCompanyLink(jobTabId, url, { stop }).catch(() => null)) ||
-      (await chrome.tabs.create({ url, active: true, ...(openerTabId != null ? { openerTabId } : {}) }));
+      (await chrome.tabs.create({ url, active: true, ...(await nextTo(openerTabId)) }));
     let id = tab.id;
     let loaded = await waitLoaded(id, { stop });
     // Chrome may swap the tab for another one (a new tab id: prerendering, or the page moved to
@@ -205,7 +215,7 @@ export async function findCompanyContact(page, { stop = () => false, openerTabId
     return { ok: false, blocked: !!w.blocked, noSite: !w.blocked && !stop(), error: w.error };
   }
   onProgress(`The company's website is ${w.url}. Looking for its contact page…`);
-  const tab = await chrome.tabs.create({ url: "about:blank", active: true, ...(openerTabId != null ? { openerTabId } : {}) });
+  const tab = await chrome.tabs.create({ url: "about:blank", active: true, ...(await nextTo(openerTabId)) });
   await chrome.tabs.remove(w.tabId).catch(() => {});
   const c = await findContactPage(tab.id, w.url, { stop, onProgress });
   if (!c.ok) {

@@ -679,15 +679,24 @@ project links (or all of them), with its most links (empty: all); jobs below Job
   about every 30 s (`POST /api/bidder/schedule`, which also tells Job Finder what it does), keeps it,
   and runs it in Job Finder's timezone (the schedule's `tz`, whatever this computer's clock is on).
   Remote control doesn't need to be on.
-- Auto-bid runs in the side panel, so **keep the side panel open**. At the start time it checks that
-  Job Finder is reachable and ready and that the panel is open, with no Auto-bid or action started by
-  hand running (else it waits, until the end time). Then the panel's Project links card takes the
-  work's job site and Auto-bid starts without its question; every question is answered Cancel, as
-  always in Auto-bid.
+- Auto-bid runs in the side panel. At the start time it checks that Job Finder is reachable and
+  ready, with no Auto-bid or action started by hand running (else it waits, until the end time). Then
+  the panel's Project links card takes the work's job site and Auto-bid starts without its question;
+  every question is answered Cancel, as always in Auto-bid.
+- **The side panel may be closed** (1.26+). Chrome opens a side panel only when you click
+  (`chrome.sidePanel.open` needs a user gesture), so with no panel open the schedule opens the
+  panel's page as a **Site Bidder window of its own** (`sidepanel.html?window=<id>`). It bids in the
+  browser window you used last, as that window's side panel would. Like a side panel, it stands to
+  the right of that window, which is made narrower (pages are not covered, and the real mouse never
+  clicks on it). It closes by itself when the schedule's window ends, and the browser window gets its
+  size back. Closing it (or that browser window) by hand skips the rest of the schedule's window. A
+  side panel opened meanwhile in that window leaves the schedule and Job Finder to it.
+- Keep that window (or the side panel's) uncovered and not minimized while it runs: Chrome slows
+  down pages that aren't shown.
 - An Auto-bid that ends (no more links, or its most links) makes room for the next work. One stopped
   because Job Finder was lost starts again once it is back (option, 3 times a window).
 - When all the work is done, or at the end time (Auto-bid then stops after the step running now:
-  nothing is submitted after it), the side panel's window is minimized (option) and the window is
+  nothing is submitted after it), its own Site Bidder window is closed, the browser window is minimized (option) and the window is
   done for the day. As in Auto-bid, every link's tab is closed when it moves on, drafts' too.
 - **Stop** on a scheduled Auto-bid (here or in Job Finder) skips the rest of that window.
 - The Auto-bid area of the panel shows the schedule, what it does now and the next window.

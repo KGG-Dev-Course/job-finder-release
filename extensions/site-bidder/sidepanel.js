@@ -29,6 +29,16 @@ import { takeSnapshot } from "./lib/snapshot.js";
 import { installRealMouse, realMouseTestInPage } from "./lib/human.js";
 import { normalize as normalizeSchedule, nextWindow, daysText, clock, when } from "./lib/schedule.js";
 
+// The schedule opens this page as a window of its own when no side panel is open (lib/scheduler.js,
+// the "runner"): ?window=<id> is then the browser window it bids in, in place of its own window.
+const RUNNER_FOR = Number(new URLSearchParams(location.search).get("window")) || null;
+// The browser window whose tabs this panel works on (the side panel's own: set once Chrome says it).
+let myWindowId = RUNNER_FOR;
+/** Its window's tabs, for chrome.tabs.query. */
+const inMyWindow = () => (myWindowId != null ? { windowId: myWindowId } : { currentWindow: true });
+/** A new tab in its window, for chrome.tabs.create. */
+const toMyWindow = () => (myWindowId != null ? { windowId: myWindowId } : {});
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
 
@@ -1053,7 +1063,7 @@ async function checkTab() {
   const hint = $("tabHint");
   let url = "";
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({ active: true, ...inMyWindow() });
     url = tab?.url || "";
   } catch {
     /* no tab access */
@@ -1237,7 +1247,7 @@ async function pageAccess() {
 }
 
 async function activeTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await chrome.tabs.query({ active: true, ...inMyWindow() });
   if (!tab?.id) throw new Error("No active tab found.");
   return tab;
 }
@@ -2757,7 +2767,7 @@ async function onFillEmail() {
       const mail = mailApp();
       const ok = await showDialog(title, `No email form on this tab.\n\nOpen a ${mail.name} draft${e.from ? ` (as ${e.from})` : ""} and fill it there${file ? `, with ${file.name} attached` : ""}?`, { confirm: true, okText: `Open ${mail.name}` });
       if (!ok) return setStatus(`Not filled: open the email form (e.g. ${mail.name}'s Compose), then click Fill email.`, "error");
-      tab = await chrome.tabs.create({ url: mail.draftUrl(e) });
+      tab = await chrome.tabs.create({ url: mail.draftUrl(e), ...toMyWindow() });
       busy(btn, true, `Waiting for ${mail.name}…`);
       setStatus(`Opening the ${mail.name} draft…`);
       rep = await fillEmailWhenReady(tab.id, e, file);
@@ -3237,7 +3247,7 @@ async function tabsOfJob(s, j) {
 /** The job's tab for Applied to close: the active tab when it is a web page (not Job Finder), else the scraped tab. */
 async function jobTabToClose(j) {
   const web = (t) => t?.id != null && /^https?:/i.test(t.url || "") && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(t.url);
-  const [active] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  const [active] = await chrome.tabs.query({ active: true, ...inMyWindow() }).catch(() => []);
   if (web(active)) return active.id;
   const scraped = j.tabId != null ? await chrome.tabs.get(j.tabId).catch(() => null) : null;
   return web(scraped) ? scraped.id : null;
@@ -3370,7 +3380,7 @@ function renderLinks() {
 /** Show a link's page in a new tab and switch to its job site. Returns the tab. */
 async function showLinkTab(l) {
   if (!/^https?:\/\//i.test(l.url)) throw new Error("The link is not a web address.");
-  const tab = await chrome.tabs.create({ url: l.url });
+  const tab = await chrome.tabs.create({ url: l.url, ...toMyWindow() });
   state.link = { ...l, tabId: tab.id };
   switchSite((siteForUrl(l.url) || siteById(OTHER_ID)).id);
   return tab;
@@ -3873,13 +3883,41 @@ async function runRemote(action, args = {}) {
   }
 }
 
-let myWindowId = null;
-chrome.windows.getCurrent()
-  .then((w) => {
-    myWindowId = w.id;
-    pushBidder();
-  })
-  .catch(() => {});
+// The side panel's own window (a runner's is in its address, myWindowId at the top).
+const myWindowKnown = () => {
+  pushBidder();
+  showRunner().catch(() => {});
+};
+if (RUNNER_FOR != null) setTimeout(myWindowKnown, 0);
+else
+  chrome.windows.getCurrent()
+    .then((w) => {
+      myWindowId = w.id;
+      myWindowKnown();
+    })
+    .catch(() => {});
+
+// ---------- The schedule's own Site Bidder window (lib/scheduler.js, the "runner") ----------
+// While the runner bids in this side panel's window, it does what the schedule and Job Finder ask
+// there: this panel leaves them to it (both would do them).
+
+let runnerHere = false;
+
+async function showRunner() {
+  const { bidRunner } = await chrome.storage.local.get("bidRunner");
+  runnerHere = RUNNER_FOR == null && myWindowId != null && bidRunner?.target === myWindowId;
+  const p = $("runnerBar");
+  p.textContent = RUNNER_FOR != null
+    ? "Opened by Job Finder's schedule to run Auto-bid in the browser window on its left (no side panel was open). It closes by itself when the schedule's window ends; closing it skips the rest of that window."
+    : runnerHere
+      ? "The schedule's Auto-bid runs in its own Site Bidder window, next to this one: Job Finder and the schedule use that one until it closes."
+      : "";
+  p.hidden = !p.textContent;
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "bidRunner" in changes) showRunner().catch(() => {});
+});
+if (RUNNER_FOR != null) document.title = "Site Bidder: schedule";
 
 // ---------- Job Finder → Devices → Site Bidder control ----------
 
@@ -4055,13 +4093,13 @@ renderSchedule().catch(() => {});
 
 chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
   if (msg?.type === "jf-sched") {
-    // Only the panel of the window the schedule uses answers.
-    if (myWindowId == null || (msg.windowId != null && msg.windowId !== myWindowId)) return false;
+    // Only the panel of the window the schedule uses answers (the runner, when it bids in this one).
+    if (runnerHere || myWindowId == null || (msg.windowId != null && msg.windowId !== myWindowId)) return false;
     return onSchedMessage(msg, respond);
   }
   if (msg?.type === "jf-remote-panel") {
-    // Only the panel in the remote tab's window answers.
-    if (msg.windowId != null && myWindowId != null && msg.windowId !== myWindowId) return false;
+    // Only the panel in the remote tab's window answers (the runner, when it bids in this one).
+    if (runnerHere || (msg.windowId != null && myWindowId != null && msg.windowId !== myWindowId)) return false;
     runRemote(msg.action, { site: msg.site }).then(respond);
     return true;
   }
@@ -4114,7 +4152,7 @@ async function testRealMouse() {
   try {
     const m = await chrome.runtime.sendMessage({ type: "jf-mouse-reconnect" }).catch(() => null);
     if (m?.state !== "connected") return say("The Mouse Server isn't running on this computer: install it (Mouse-Server-Setup.exe) or start it from the Start menu, then try again.", "error");
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({ active: true, ...inMyWindow() });
     let res;
     try {
       await installRealMouse(tab.id, [0]);
@@ -4285,7 +4323,7 @@ function wire() {
   $("stopCode").addEventListener("click", onStopCode);
   $("fillCode").addEventListener("click", () => act.fillCode());
   $("copyCode").addEventListener("click", () => copyText($("copyCode"), job().code?.code || ""));
-  $("openCodeLink").addEventListener("click", () => job().code?.link && chrome.tabs.create({ url: job().code.link }));
+  $("openCodeLink").addEventListener("click", () => job().code?.link && chrome.tabs.create({ url: job().code.link, ...toMyWindow() }));
   $("autoFillCode").addEventListener("change", () => chrome.storage.local.set({ autoFillCode: $("autoFillCode").checked }));
   $("resumeFormat").addEventListener("change", async (e) => {
     await setResumeFormat(e.target.value);
