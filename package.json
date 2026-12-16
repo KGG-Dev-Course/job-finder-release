@@ -1,0 +1,14 @@
+{
+  "name": "job-finder-release",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Publishes the Job Finder installers and Chrome extensions as GitHub releases.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.2"
+  },
+  "scripts": {
+    "release": "node tools/release.mjs",
+    "release:dry": "node tools/release.mjs --dry-run"
+  }
+}

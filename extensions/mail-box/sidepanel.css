@@ -1,0 +1,104 @@
+/* Mail Box panel. Shared look: styles.css (the same file as Site Bidder's). */
+select {
+  background: var(--input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font: inherit;
+  font-weight: 600;
+  width: 100%;
+}
+select:focus { outline: none; border-color: var(--primary); }
+.grow { flex: 1; min-width: 0; }
+
+/* Not connected to Job Finder */
+.conn-alert { display: flex; align-items: flex-start; gap: 8px; }
+.conn-alert .dot { margin-top: 6px; background: var(--error); }
+.conn-alert[hidden] { display: none; }
+
+.mb-head { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; }
+.mb-head h1 { font-size: 15px; margin: 0; }
+.mb-head img { border-radius: 7px; }
+
+/* Accounts */
+.accounts, .recent, .log { list-style: none; margin: 8px 0 0; padding: 0; }
+.acct { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin-top: 8px; }
+.acct-top { display: flex; align-items: center; gap: 8px; }
+.acct-addr { font-weight: 600; word-break: break-all; }
+.acct-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.acct-state { font-size: 12px; margin-top: 4px; word-break: break-word; }
+.acct-state.ok { color: var(--ok); }
+.acct-state.bad { color: var(--error); }
+.acct-state.warn { color: var(--warn-text); }
+.acct .btn-row { margin-top: 6px; gap: 6px; }
+.acct .btn-row button { padding: 4px 10px; font-size: 12px; }
+.prov { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 700; flex: none; }
+.prov.gmail { background: rgba(234, 67, 53, 0.15); color: #f28b82; }
+.prov.outlook { background: rgba(0, 120, 212, 0.18); color: #6cb8f6; }
+:root[data-theme="light"] .prov.gmail { color: #c5221f; }
+:root[data-theme="light"] .prov.outlook { color: #0063b1; }
+.empty { color: var(--muted); font-size: 12.5px; padding: 6px 2px; }
+
+/* Latest emails */
+.only-codes { margin-left: auto; font-size: 12px; }
+.recent li { padding: 7px 2px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.recent li:first-child { border-top: 0; }
+.recent .who { display: flex; gap: 6px; align-items: baseline; }
+.recent .who b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .when { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.recent .subj { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-chip {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 14px;
+  padding: 3px 10px;
+  margin-top: 4px;
+  border-radius: 7px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  border: 1px solid transparent;
+}
+.code-chip:hover { border-color: var(--primary); }
+.recent .link-btn { margin-top: 4px; font-size: 12px; }
+
+/* Activity */
+.log li { font-size: 12px; padding: 4px 0; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+.log li:first-child { border-top: 0; }
+.log .when { color: var(--muted); white-space: nowrap; font-size: 11px; padding-top: 1px; }
+.log .k-error { color: var(--error); }
+.log .k-code { color: var(--primary-text); }
+.log .k-out { color: var(--ok); }
+
+/* Setup */
+.redirect { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.redirect code { flex: 1; min-width: 0; font-size: 11px; word-break: break-all; background: var(--panel-2); padding: 3px 6px; border-radius: 5px; }
+.conn select + .hint, .conn label.check { margin-top: 6px; }
+
+/* Dark / light mode switch (Settings) */
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+}
+.theme-row:hover { background: var(--panel-2); }
+.theme-row svg { width: 18px; height: 18px; fill: currentColor; flex: none; color: var(--muted); }
+.theme-text { display: flex; flex-direction: column; min-width: 0; }
+.theme-name { font-weight: 600; font-size: 12.5px; }
+.theme-text .hint { font-size: 11.5px; }
+:root[data-theme="light"] .theme-row .when-dark,
+:root:not([data-theme="light"]) .theme-row .when-light { display: none; }
+
+/* The resume this extension works for on this device (Job Finder -> Devices) */
+.resume-bar { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; font-weight: 600; word-break: break-word; }
+.resume-bar.warn { color: var(--warn-text); }

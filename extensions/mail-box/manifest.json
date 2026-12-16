@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Mail Box",
+  "version": "1.1.0",
+  "description": "Reads and sends the email of your resumes’ Gmail and Outlook accounts for Job Finder: finds the verification codes job sites email you (Site Bidder fills them in) and sends Site Bidder’s emails.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6RG37OLnu0I1V745xamYPIXcv46iamUM8rPGVOMaOF1Q1Y07qQSp4FRPJ3+yUgu4ORRmJPXGRkov3kd0ulHzE1/U9DGQRqW3bhN7L1lPNck1+ibrgbHMZAtg+rS2aFpS9gOuYVdA9ZEjW7A+H/XiEZZMowCIA2qcNW1szMpL11X+a4l44AYY9wi84JqsFErvZbBmvuHkkQRJm6S4m8FMiQhTnXToT2LgqBADflkXHmHbRNZw1wHCruHF3b5FVy3GlAfy9rj1gYwE6V5MaSmQivuskfILgXvm2kFbOQVqjbSScySjhsA0pqD+gNB07+k+pH9TOAoLtJ6VeP69flZpHwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Open Mail Box",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "alarms",
+    "identity",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://gmail.googleapis.com/*",
+    "https://graph.microsoft.com/*",
+    "https://login.microsoftonline.com/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

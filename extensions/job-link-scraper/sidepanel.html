@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Job Link Scraper</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="topbar">
+    <img src="icons/icon32.png" width="22" height="22" alt="" />
+    <h1>Job Link Scraper</h1>
+    <span id="pill" class="pill"><span class="dot"></span><span id="pillText">Ready</span></span>
+    <button class="icon-btn theme-btn" type="button" data-theme-toggle>
+      <svg class="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3z"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.4 5.4 0 0 1 13.4 3.1 9 9 0 0 0 12 3z"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <p id="resumeBar" class="resume-bar" role="status" hidden></p>
+    <div class="site-row">
+      <label for="site">Job site</label>
+      <select id="site"></select>
+      <button id="openSite" class="icon-btn" type="button" title="Open the site's job list in a new tab" aria-label="Open the site's job list in a new tab">
+        <svg viewBox="0 0 24 24"><path d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3zm5 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2z"/></svg>
+      </button>
+    </div>
+    <section class="card">
+      <div class="card-head"><h2>Scrape</h2></div>
+      <p class="hint" id="markHint"></p>
+      <p class="hint" id="jobSitesHint" hidden></p>
+      <p class="hint">Each job is scored in Job Finder against this device's resume and kept in Project links when its score reaches Job Finder's <b>Minimum match to bid</b> (Resumes → Job match conditions), else deleted.</p>
+      <div class="field">
+        <label for="max">Jobs to add to Job Finder (0 = no limit)</label>
+        <input id="max" type="number" min="0" step="1" value="0" title="Stops after this many jobs are kept in Job Finder as new project links. Jobs deleted for their score, without content, already in Job Finder or already bid on don't count." />
+      </div>
+      <p id="tabHint" class="tab-hint" hidden></p>
+      <button id="start" class="primary big full" type="button">Start scraping</button>
+      <button id="resume" class="big full" type="button" hidden title="Go on with the scrape once the connection is back">Resume</button>
+      <button id="stop" class="big full" type="button" hidden>Stop</button>
+
+      <div id="run" class="run" hidden>
+        <p id="runMessage" class="run-message" role="status"></p>
+        <p id="runSched" class="hint" hidden></p>
+        <div class="counts">
+          <div title="Jobs opened whose original link was found"><b id="cScraped">0</b><span>Links</span></div>
+          <div title="Kept in Job Finder's Project links (score at least Job Finder's minimum)"><b id="cAdded">0</b><span>Added</span></div>
+          <div title="Scored below Job Finder's minimum, or not above the same company's job: deleted from Job Finder"><b id="cLow">0</b><span>Low score</span></div>
+          <div title="Their job page had no content: not sent"><b id="cEmpty">0</b><span>No content</span></div>
+          <div title="Already in Project links, or already bid on"><b id="cKnown">0</b><span>In Job Finder</span></div>
+          <div title="Links of job sites this extension can't read, or that Job Finder doesn't allow on this device: kept for the CSV"><b id="cOther">0</b><span>Other sites</span></div>
+          <div title="Jobs without an original link"><b id="cNoLink">0</b><span>No link</span></div>
+          <div><b id="cFailed">0</b><span>Problems</span></div>
+        </div>
+        <details id="problemsBox" class="fold" hidden>
+          <summary>Problems</summary>
+          <ul id="problems" class="problems"></ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="card" id="schedCard">
+      <div class="card-head">
+        <h2>Schedule</h2>
+        <span id="schedBadge" class="badge subtle">Off</span>
+      </div>
+      <p id="schedNow" class="run-message" role="status" hidden></p>
+      <ul id="schedSlots" class="sched-slots"></ul>
+      <p id="schedInfo" class="hint"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Other job sites <span id="otherCount" class="badge subtle">0</span></h2>
+      </div>
+      <p class="hint">Links of job sites this extension can't read, or that Job Finder doesn't allow on this device, are not opened or sent: they are kept here.</p>
+      <div class="btn-row export-btns">
+        <button id="csv" type="button" title="Download the links of other job sites as a CSV file">Download CSV</button>
+        <span class="grow"></span>
+        <button id="clear" type="button" class="ghost danger-text" title="Remove the saved links of other job sites from the extension">Clear</button>
+      </div>
+    </section>
+
+    <details id="connection" class="conn-box">
+      <summary>App connection</summary>
+      <div class="conn">
+        <label for="appBase">Job Finder app address</label>
+        <input id="appBase" type="text" placeholder="http://127.0.0.1:8787" />
+        <label for="accessKey">Access key <span class="hint">(only for an app on another computer)</span></label>
+        <input id="accessKey" type="password" placeholder="Job Finder → Settings → Network access" autocomplete="off" />
+        <label for="deviceName">This device's name <span class="hint">(shown in Job Finder → Devices)</span></label>
+        <input id="deviceName" type="text" placeholder="e.g. Office laptop" maxlength="60" />
+        <button id="connect" type="button" class="full">Connect</button>
+        <p id="connResult" class="status-line" role="status" hidden></p>
+      </div>
+    </details>
+  </main>
+
+  <dialog id="confirm">
+    <h3>Clear the other job sites' links?</h3>
+    <p id="confirmText"></p>
+    <div class="row end">
+      <button id="confirmNo" type="button" class="ghost">Cancel</button>
+      <button id="confirmYes" type="button" class="danger-text">Clear links</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

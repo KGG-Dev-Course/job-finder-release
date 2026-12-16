@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Site Bidder",
+  "version": "1.25.1",
+  "description": "Grab the job from its job page (the job site is detected) and apply the same way on every site: tailored resume, the application form filled (Work at a Startup, Greenhouse, External Greenhouse (company pages with ?gh_jid=), Ashby, Rippling, LinkedIn Easy Apply, TalentGlade, Gem, Lever, JobDiva Quick Apply, Dice (saved with your default resume), Workable (also apply.workable.com), Workday (creates your account or signs in), SmartRecruiters, Careers Page, ADP MyJobs (job read; you sign in and apply), or Other on any job page) and an email to the hiring team (sent with Mail Box), verification codes from your email, with the Job Finder desktop app. Job Finder can also show and control a tab remotely (Remote view).",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Open Site Bidder",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting",
+    "tabs",
+    "debugger",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
+}

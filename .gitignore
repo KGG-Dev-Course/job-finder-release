@@ -1,0 +1,20 @@
+# Built files (uploaded to GitHub releases, never committed: installers are over GitHub's 100 MB file limit)
+out/
+*.exe
+*.dmg
+*.zip
+
+# Secrets
+.env
+.env.*
+
+# Dependencies / logs
+node_modules/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

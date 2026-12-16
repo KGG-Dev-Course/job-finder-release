@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mail Box</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <!-- Shown only when Job Finder can't be reached -->
+  <div id="appStatus" class="off-banner conn-alert" role="alert" hidden>
+    <span class="dot"></span>
+    <span id="appStatusText" class="grow">Not connected to Job Finder.</span>
+  </div>
+
+  <main>
+    <header class="mb-head">
+      <img src="icons/icon48.png" alt="" width="28" height="28" />
+      <div class="grow">
+        <h1>Mail Box</h1>
+        <div id="syncLine" class="hint"></div>
+      </div>
+      <button id="checkNow" class="secondary" type="button" title="Read every connected account now">Check now</button>
+    </header>
+    <!-- The resume Mail Box works for on this device (Job Finder → Devices) -->
+    <p id="resumeBar" class="resume-bar" role="status" hidden></p>
+
+    <!-- Your resumes' accounts (from Job Finder), and the ones signed in here -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Accounts</h2>
+        <span id="acctCount" class="badge subtle"></span>
+      </div>
+      <p class="hint">Your resumes' email accounts (Job Finder → Resumes). <b>Connect</b> one to read its mail and send Site Bidder's emails from it on this computer.</p>
+      <ul id="accounts" class="accounts"></ul>
+    </section>
+
+    <!-- The latest emails read, codes first -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Latest emails</h2>
+        <label class="check only-codes"><input id="onlyCodes" type="checkbox" checked /> with a code</label>
+      </div>
+      <ul id="recent" class="recent"></ul>
+    </section>
+
+    <details class="card fold">
+      <summary>Activity</summary>
+      <ul id="log" class="log"></ul>
+    </details>
+
+    <details id="setupBox" class="conn-box">
+      <summary>Setup (sign-in) <span id="setupBadge" class="badge subtle"></span></summary>
+      <div class="conn">
+        <p class="hint">Mail Box signs in with the Gmail API and Microsoft Graph. Their app ids (OAuth client IDs) are set once in
+          <b>Job Finder → Mail → Setup</b>, with the steps to make them; register these redirect URIs there:</p>
+        <div class="redirect"><span class="hint">Google</span><code id="redirectGoogle"></code><button class="link" type="button" data-copy="redirectGoogle">Copy</button></div>
+        <div class="redirect"><span class="hint">Microsoft</span><code id="redirectMicrosoft"></code><button class="link" type="button" data-copy="redirectMicrosoft">Copy</button></div>
+        <p id="setupState" class="hint"></p>
+      </div>
+    </details>
+
+    <details id="settings" class="conn-box">
+      <summary>Settings</summary>
+      <div class="conn">
+        <label for="interval">Read every account every</label>
+        <select id="interval">
+          <option value="30">30 seconds</option>
+          <option value="60">minute</option>
+          <option value="120">2 minutes</option>
+          <option value="300">5 minutes</option>
+        </select>
+        <p class="hint">While Site Bidder waits for a code, its account is read every few seconds anyway.</p>
+        <label for="backfill">When connecting, read emails of the last</label>
+        <select id="backfill">
+          <option value="6">6 hours</option>
+          <option value="24">day</option>
+          <option value="72">3 days</option>
+          <option value="168">week</option>
+        </select>
+        <label class="check"><input id="notify" type="checkbox" /> Show a notification for codes and sent emails</label>
+        <label class="check"><input id="paused" type="checkbox" /> Pause (don't read or send on this computer)</label>
+        <button class="theme-row theme-btn" type="button" data-theme-toggle>
+          <svg class="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10m0-5 1 3h-2zm0 20-1-3h2zM2 12l3-1v2zm20 0-3 1v-2zM4.9 4.9l2.8 1.4-1.4 1.4zm14.2 14.2-2.8-1.4 1.4-1.4zM4.9 19.1l1.4-2.8 1.4 1.4zM19.1 4.9l-1.4 2.8-1.4-1.4z"/></svg><svg class="i-moon" viewBox="0 0 24 24"><path d="M12.3 2a10 10 0 1 0 9.7 12.4A8 8 0 0 1 12.3 2"/></svg>
+          <span class="theme-text">
+            <span class="theme-name"><span class="when-dark">Dark mode</span><span class="when-light">Light mode</span></span>
+            <span class="hint"><span class="when-dark">Click to switch to light mode</span><span class="when-light">Click to switch to dark mode</span></span>
+          </span>
+        </button>
+      </div>
+    </details>
+
+    <details id="connection" class="conn-box">
+      <summary>App connection <span id="deviceLabel"></span></summary>
+      <div class="conn">
+        <label for="appBase">Job Finder app address</label>
+        <input id="appBase" type="text" placeholder="http://127.0.0.1:8787" />
+        <label for="accessKey">Access key <span class="hint">(only for an app on another computer)</span></label>
+        <input id="accessKey" type="password" placeholder="Job Finder → Settings → Network access" autocomplete="off" />
+        <label for="deviceName">This device's name <span class="hint">(shown in Job Finder → Devices)</span></label>
+        <input id="deviceName" type="text" placeholder="e.g. Office laptop" maxlength="60" />
+        <button id="saveBase" class="secondary full" type="button">Connect</button>
+        <p id="connResult" class="status-line" hidden></p>
+      </div>
+    </details>
+  </main>
+
+  <dialog id="dialog">
+    <form method="dialog">
+      <h3 id="dialogTitle"></h3>
+      <div id="dialogBody"></div>
+      <div class="row end">
+        <button id="dialogCancel" value="cancel" class="secondary" hidden>Cancel</button>
+        <button id="dialogOk" value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

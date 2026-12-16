@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Site Bidder</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <!-- Shown only when the panel can't reach Job Finder -->
+  <div id="appStatus" class="off-banner conn-alert" role="alert" hidden>
+    <span class="dot"></span>
+    <span class="grow">Not connected to Job Finder. Check that the app is running, or set its address in
+      <button id="openConnection" class="link" type="button">App connection</button>.</span>
+  </div>
+
+  <div id="offBanner" class="off-banner" hidden></div>
+
+  <main>
+    <!-- The resume Site Bidder works for on this device (Job Finder → Devices) -->
+    <p id="resumeBar" class="resume-bar" role="status" hidden></p>
+    <!-- Messages on the current tab: another site's job, project links -->
+    <p id="tabHint" class="tab-hint" hidden></p>
+
+    <!-- The job links to bid on (Job Finder → Project links); hidden while there are none -->
+    <section id="linksCard" class="card collapsible" hidden>
+      <div class="card-head">
+        <h2>Project links <span id="linksCount" class="badge subtle"></span></h2>
+        <button class="help-btn" type="button" data-help="linksHelp" aria-label="Help: Project links"></button>
+        <button class="icon-btn collapse-btn" type="button" data-collapse title="Collapse / expand" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+      </div>
+      <p id="linksHelp" class="hint" hidden>The job links of Job Finder's Project links page. Open next opens the next one in a new tab; then Grab job as usual. Applied marks the link as bid, also when you apply on another site from it. Other devices get other links. Auto-bid the links goes through them by itself: each one is grabbed, its resume generated, its questions scraped and filled, and the form submitted; once the site confirms it, the bid is marked Applied. A job it can't submit (errors on the form, a code to enter, a form of several steps, a dialog to answer, a match below Job Finder's Minimum match to bid) stays a draft, the link is given back to the other devices, and the next link opens. Every question it would ask is answered Cancel. Keep this panel open while it runs.</p>
+      <div class="links-row">
+        <select id="linksSite" aria-label="Project links of this site"></select>
+        <button id="nextLink" class="primary" type="button" title="Open the next project link in a new tab">Open next</button>
+      </div>
+      <div id="linkNow" class="job-summary" hidden>
+        <div id="linkNowTitle" class="job-summary-title"></div>
+        <div id="linkNowMeta" class="hint"></div>
+        <div class="btn-row small-btns">
+          <button id="openLinkAgain" class="secondary" type="button" title="Open this link in a new tab again">Open again</button>
+          <button id="skipLink" class="secondary" type="button" title="Don't bid on this one: mark it as skipped and open the next">Skip, open next</button>
+          <span class="grow"></span>
+          <button id="dropLink" class="ghost" type="button" title="Stop following this link: the job you bid on now is not this one (the link stays in the list)">Not this job</button>
+        </div>
+      </div>
+      <label class="check auto-fill links-auto" title="After Applied logs the bid of a project link, the next link opens by itself"><input id="autoNext" type="checkbox" /> Open the next link after Applied</label>
+      <!-- Auto-bid: every link in turn, Grab → Generate resume → Scrape → Fill → Submit → Applied; a job not submitted stays a draft -->
+      <div id="pilotBox" class="pilot">
+        <div class="pilot-row">
+          <button id="pilotStart" class="green" type="button" title="Open each link of the list (the site chosen above) in turn and bid on it by itself: Grab job, Generate resume, Scrape questions, Fill on page, Submit, Applied. A job that is not submitted stays a draft, and the next link opens.">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span>Auto-bid the links</span></button>
+          <button id="pilotStop" class="secondary danger-text" type="button" hidden title="Stop after the step running now (the job stays a draft)">Stop</button>
+          <span class="grow"></span>
+          <label class="pilot-num" for="pilotWait" title="Pause between two links, in seconds">Wait <input id="pilotWait" type="number" min="0" max="600" step="1" placeholder="5" /> s</label>
+          <label class="pilot-num" for="pilotMax" title="Stop after this many links (empty: all of them)">Max <input id="pilotMax" type="number" min="1" max="500" step="1" placeholder="all" /></label>
+        </div>
+        <p id="pilotState" class="hint pilot-state" hidden></p>
+        <p id="pilotSched" class="hint pilot-sched" hidden></p>
+        <ol id="pilotLog" class="pilot-log" hidden></ol>
+      </div>
+      <details id="linksBox" class="fold">
+        <summary>Pick from the list <span id="linksListCount" class="badge subtle"></span></summary>
+        <ol id="linksList" class="links-list"></ol>
+      </details>
+    </section>
+
+    <p id="status" class="status-line" hidden></p>
+
+    <!-- The job's site, detected by Grab job (Work at a Startup, Greenhouse, Ashby, Rippling, LinkedIn, TalentGlade, Gem, Lever, JobDiva, Dice, Workable, Workday, ADP, SmartRecruiters, Careers Page, Other): one view and the same steps for all -->
+    <div id="siteView">
+    <!-- 1. Job -->
+    <section id="jobCard" class="card collapsible">
+      <div class="card-head">
+        <span class="step">1</span>
+        <h2>Job</h2>
+        <button class="help-btn" type="button" data-help="grabHint" aria-label="Help: Job"></button>
+        <button class="icon-btn collapse-btn" type="button" data-collapse title="Collapse / expand this step" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+      </div>
+      <button id="grabJob" class="primary full" type="button" title="Detect the job site of the current tab and read its job">
+        <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z"/></svg>
+        <span>Grab job from tab</span></button>
+      <div class="auto-row">
+        <label class="check auto-fill" title="After Grab job, Generate resume runs by itself"><input id="autoResume" type="checkbox" /> Generate the resume</label>
+        <label class="check auto-fill" title="After Grab job, Scrape questions runs by itself"><input id="autoScrape" type="checkbox" /> Scrape the questions</label>
+        <label class="check auto-fill" title="After Grab job, once Scrape questions has answered them, Fill on page runs by itself"><input id="autoFill" type="checkbox" /> Fill on page</label>
+        <label class="check auto-fill" title="Once Fill on page (after Grab job, or its button) has filled the form with no problems and Chrome’s “debugging this browser” banner is gone, its Submit button is clicked on every site. When the site confirms it, the bid is marked Applied; errors on the form stop before that"><input id="autoSubmit" type="checkbox" /> Submit and mark applied</label>
+      </div>
+      <p id="grabHint" class="hint" hidden></p>
+      <!-- The grabbed job in one line; everything else is under Job details -->
+      <div id="jobSummary" class="job-summary" hidden>
+        <div id="jobSummaryTitle" class="job-summary-title"></div>
+        <div id="jobSummaryMeta" class="hint"></div>
+      </div>
+      <!-- Job match of the grabbed job (checked on Grab job: your resume and Applicant profile) -->
+      <div id="matchBox" class="match" hidden>
+        <div class="match-head">
+          <span id="matchScore" class="score-badge"></span>
+          <span id="matchSummary" class="grow"></span>
+        </div>
+        <ul id="matchList" class="match-list"></ul>
+      </div>
+      <details id="detailsBox" class="fold details-fold">
+        <summary>Job details <span id="detailsCount" class="hint"></span></summary>
+        <div class="field">
+          <div class="label-row">
+            <label for="jobDesc">Job description</label>
+            <span id="descCount" class="hint"></span>
+          </div>
+          <textarea id="jobDesc" rows="5" placeholder="Grab the job from the tab, or paste the description here…"></textarea>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="jobUrl">Job URL</label>
+            <button class="help-btn" type="button" data-tip="Needed to keep the draft and log the bid: both are on this URL (Grab job finds the draft by it)." aria-label="Help: Job URL"></button>
+          </div>
+          <input id="jobUrl" type="text" placeholder="https://…" />
+        </div>
+        <div class="field two">
+          <div>
+            <label for="jobTitle">Job title</label>
+            <input id="jobTitle" type="text" />
+          </div>
+          <div>
+            <label for="company">Company</label>
+            <input id="company" type="text" />
+          </div>
+        </div>
+        <label for="details">More about the job</label>
+        <textarea id="details" rows="6" placeholder="Company, founders, location, salary, visa… (read from the job page)"></textarea>
+      </details>
+    </section>
+
+    <!-- 2. Resume (as Other's / Resume Tailor's) -->
+    <section id="resumeCard" class="card collapsible">
+      <div class="card-head">
+        <span class="step">2</span>
+        <h2>Resume</h2>
+        <button class="help-btn" type="button" data-help="resumeInfo" aria-label="Help: Resume"></button>
+        <button class="icon-btn collapse-btn" type="button" data-collapse title="Collapse / expand this step" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+      </div>
+      <p id="resumeUsing" class="hint" title="Chosen for this device in Job Finder (Devices page)"></p>
+      <button id="genResume" class="primary big full" type="button" title="Check your earlier bids, write a tailored resume and check the job match">
+        <svg viewBox="0 0 24 24"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/></svg>
+        <span>Generate resume</span></button>
+      <p id="resumeInfo" class="hint" hidden></p>
+      <div id="resultBox" class="result" hidden>
+        <div class="result-head">
+          <span id="resultIcon" class="dot ok"></span>
+          <span id="resultText" class="grow"></span>
+        </div>
+        <div class="chips" id="resultChips"></div>
+        <div class="btn-row small-btns">
+          <button id="downloadResume" class="secondary" type="button" title="Save the tailored resume (DOCX) to your Downloads folder, to upload it by hand on a form Fill can't attach it to">Download DOCX</button>
+          <button id="downloadResumePdf" class="secondary" type="button" title="Save the tailored resume (PDF) to your Downloads folder, to upload it by hand on a form Fill can't attach it to">Download PDF</button>
+          <button id="removeGenerated" class="ghost danger-text" type="button" title="Drop the generated resume (your own resume is used again)">Remove</button>
+        </div>
+      </div>
+      <div id="dupBox" class="dup" hidden></div>
+    </section>
+
+    <details id="profileBox" class="card fold profile">
+      <summary>Applicant profile <span id="profileCount" class="badge subtle"></span> <button class="help-btn" type="button" data-help="profileHelp" aria-label="Help: Applicant profile"></button></summary>
+      <p id="profileHelp" class="hint" hidden>The profile of the resume this device uses (each resume in Job Finder has its own). Used to answer forms without AI. Several values per question: text boxes get the first, dropdowns the first that matches.</p>
+      <dl id="profileList" class="profile-list"></dl>
+    </details>
+
+    <!-- 3. Apply: scrape the questions (the site's way), fill them -->
+    <section id="applyCard" class="card collapsible">
+      <div class="card-head">
+        <span class="step">3</span>
+        <h2 id="applyTitle">Apply</h2>
+        <span id="writtenBadge" class="badge subtle" hidden></span>
+        <span id="stepBadge" class="badge subtle" hidden></span>
+        <button class="help-btn" type="button" data-help="howList" aria-label="Help: Apply"></button>
+        <button class="icon-btn collapse-btn" type="button" data-collapse title="Collapse / expand this step" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+      </div>
+      <ol id="howList" class="how" hidden></ol>
+      <div class="apply-btns">
+        <button id="scrape" class="secondary" type="button" title="Read the application's questions and answer them: your profile first, AI for the rest">
+          <svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16m0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4"/></svg>
+          <span>Scrape questions</span></button>
+        <button id="fill" class="green big" type="button" title="Fill the application form on the tab with the answers below (never submits)">
+          <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>
+          <span>Fill on page</span></button>
+      </div>
+      <label id="useAiRow" class="check ai-toggle" title="Off: only your Applicant profile and profile questions are used">
+        <input id="useAi" type="checkbox" checked />
+        <span id="useAiLabel">Use AI for questions your profile doesn't cover</span>
+      </label>
+      <label id="attachRow" class="check ai-toggle"><input id="attachResume" type="checkbox" checked /> Attach my resume (<span class="resume-fmt">PDF</span>) to <b>Resume/CV</b> (the tailored one when generated)</label>
+
+      <div id="fieldList"></div>
+      <div id="copyRow" class="btn-row small-btns fill-row">
+        <button id="copyAll" class="ghost" type="button" title="Copy every field">Copy all</button>
+      </div>
+
+      <!-- The site's application form (sites with formFields): read by Scrape questions -->
+      <div id="formBox" class="qa" hidden>
+        <div class="qa-head">
+          <span class="grow">Form fields <span id="formCount" class="hint"></span> <button class="help-btn" type="button" data-help="formHint" aria-label="Help: Form fields"></button></span>
+          <span class="legend">
+            <span class="src profile">Profile</span><span class="src default">Default</span><span class="src ai">AI</span>
+          </span>
+        </div>
+        <ol id="formList"></ol>
+        <div class="btn-row small-btns">
+          <span id="formHint" class="hint" hidden></span><span class="grow"></span>
+          <button id="answerForm" class="secondary" type="button" title="Answer again every field you didn't type: Job Finder's profile and questions first, AI for the rest">Answer with AI</button>
+        </div>
+      </div>
+
+      <!-- The bid: kept as a draft in Job Finder after each step (1-4); Applied makes it the bid -->
+      <div id="bidBar" class="bid-bar">
+        <div class="result-head">
+          <span id="saveIcon" class="dot warn"></span>
+          <span id="saveText" class="grow"></span>
+          <button class="help-btn" type="button" data-help="saveHelp" aria-label="Help: Draft and Applied"></button>
+        </div>
+        <p id="saveHelp" class="hint" hidden>Each step (Job, Resume, Apply, Email) is kept in Job Finder as a draft of this bid (Bids page, status Draft): the job, the tailored resume, the answers and the email. Closed the tab or the panel? Grab job on the job again: it goes on from the draft, without AI. Once you submitted the application on the site, click Applied: the draft becomes the bid (status Applied). Delete drops the draft (or the bid) and clears the job.</p>
+        <div class="btn-row small-btns">
+          <button id="saveBid" class="green" type="button" title="You submitted the application: the draft becomes the bid in Job Finder (status Applied), with the text sent, the answers, the email and the resume used">
+            <svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+            <span>Applied</span></button>
+          <span class="grow"></span>
+          <button id="removeBid" class="ghost danger-text" type="button" hidden title="Delete this draft from Job Finder">Delete draft</button>
+        </div>
+      </div>
+
+      <!-- Fill on page's report: folded, its summary line shows; open it for the details -->
+      <details id="fillReport" class="report fold-report" hidden>
+        <summary><span id="fillReportSum">Fill report</span></summary>
+        <div id="fillReportBody"></div>
+      </details>
+
+      <!-- Verification code: a site emails one when you submit (Greenhouse's security code…); Mail Box reads it -->
+      <div id="codeBox" class="code-box">
+        <div class="code-head">
+          <span class="grow"><b>Verification code</b> <span id="codeAccount" class="hint"></span></span>
+          <button class="help-btn" type="button" data-help="codeHelp" aria-label="Help: Verification code"></button>
+        </div>
+        <p id="codeHelp" class="hint" hidden>Some sites email you a code (or a link) when you submit, e.g. Greenhouse's security code. Get code from email waits for it in the email account of this device's resume, read by the Mail Box extension (on this or any computer, see Job Finder → Mail), and fills it into the code box on the page. It also starts by itself when Scrape questions finds a code field.</p>
+        <div class="btn-row small-btns">
+          <button id="getCode" class="secondary" type="button" title="Wait for the email with the code (up to 10 minutes) and fill it on the page">
+            <svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z"/></svg>
+            <span>Get code from email</span></button>
+          <button id="stopCode" class="ghost" type="button" hidden>Stop</button>
+          <span class="grow"></span>
+          <label class="check auto-code" title="Fill the code into the page's code box as soon as it arrives"><input id="autoFillCode" type="checkbox" checked /> Fill when it arrives</label>
+        </div>
+        <div id="codeResult" class="code-result" hidden>
+          <span id="codeValue" class="code-value" title="The code"></span>
+          <button id="fillCode" class="green" type="button" title="Put the code into the code box on this tab">Fill code</button>
+          <button id="copyCode" class="secondary" type="button">Copy</button>
+          <button id="openCodeLink" class="secondary" type="button" hidden title="Open the verify link from the email in a new tab">Open link</button>
+          <button id="newerCode" class="link" type="button" title="Not the code the page asks for (an older one): wait for the next email">Wrong code? Wait for a newer one</button>
+        </div>
+        <p id="codeStatus" class="hint code-status"></p>
+      </div>
+
+      <!-- Other: the answers saved in the app (Fill and later steps use them) -->
+      <details id="answersBox" class="fold answers" hidden>
+        <summary>Saved answers <span id="answersCount" class="badge subtle"></span></summary>
+        <textarea id="answers" rows="10" spellcheck="true"></textarea>
+        <div class="btn-row small-btns">
+          <span id="answersSaved" class="hint grow"></span>
+          <button id="copyAnswers" class="secondary" type="button">Copy</button>
+        </div>
+      </details>
+      <p id="applyHint" class="hint"></p>
+    </section>
+
+    <!-- 4. Email: an email to the hiring team, on every site (AI writes the subject and the email; the draft keeps it, Applied logs it) -->
+    <section id="emailCard" class="card collapsible collapsed">
+      <div class="card-head">
+        <span class="step">4</span>
+        <h2>Email</h2>
+        <span id="emailBadge" class="badge subtle" hidden></span>
+        <button class="help-btn" type="button" data-help="emailHelp" aria-label="Help: Email"></button>
+        <button class="icon-btn collapse-btn" type="button" data-collapse title="Collapse / expand this step" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+      </div>
+      <p id="emailHelp" class="hint" hidden>Write to the hiring team as well: AI writes the subject and the email from the job, your resume (the tailored one when generated) and your Applicant profile. Optional. Fill email puts the recipient, the subject, the email and your resume (PDF or DOCX, see Settings) into the email form on this tab (Gmail, Outlook or a contact form), or opens a draft in the email account of your resume (Gmail or Outlook, set in Job Finder); it never sends. It is kept in the bid's draft, and logged with the bid when you click Applied.</p>
+      <div class="field">
+        <div class="label-row">
+          <label for="emailTo">Send to</label>
+          <button class="help-btn" type="button" data-help="emailToHint emailSender" aria-label="Help: Send to"></button>
+          <span id="emailToHint" class="hint" hidden>filled from the job description when it has an address</span>
+        </div>
+        <input id="emailTo" type="email" placeholder="recruiter@company.com" spellcheck="false" />
+        <div id="emailFound" class="chips email-found" hidden></div>
+        <p id="emailSender" class="hint email-sender" hidden></p>
+      </div>
+      <button id="genEmail" class="primary full" type="button" title="AI writes the subject and the email for this job">
+        <svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z"/></svg>
+        <span>Generate subject &amp; email</span></button>
+      <div class="field">
+        <div class="label-row">
+          <label for="emailSubject">Subject</label>
+          <span class="hint grow"></span>
+          <button id="copySubject" class="link copy-link" type="button" title="Copy the subject">Copy</button>
+        </div>
+        <input id="emailSubject" type="text" placeholder="Click Generate subject & email…" />
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="emailBody">Email</label>
+          <span id="emailCount" class="hint"></span>
+          <button id="copyBody" class="link copy-link" type="button" title="Copy the email">Copy</button>
+        </div>
+        <textarea id="emailBody" rows="12" spellcheck="true" placeholder="Click Generate subject & email to write it from this job and your resume…"></textarea>
+      </div>
+      <div class="btn-row send-row">
+        <button id="sendMail" class="green" type="button" title="Send this email now from your resume's account with the Mail Box extension (through Job Finder), with your resume attached when ticked below. Applied then logs it with the bid.">
+          <svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
+          <span>Send with Mail Box</span></button>
+        <span id="mailReady" class="hint grow"></span>
+      </div>
+      <p id="mailState" class="hint mail-state" hidden></p>
+      <button id="fillEmail" class="primary full" type="button" title="Fill the email form on this tab (Gmail, Outlook or a site's contact form): recipient, subject, email and your resume (PDF or DOCX, as chosen in Settings; the tailored one when generated). It never sends. No form here: it opens a draft in your resume's email account (Gmail or Outlook) and fills that.">
+        <span>Fill email</span></button>
+      <label class="check ai-toggle"><input id="emailAttach" type="checkbox" checked /> Attach my resume as <span class="resume-fmt">PDF</span> (the tailored one when generated)</label>
+    </section>
+
+    </div>
+
+    <details id="connection" class="conn-box">
+      <summary>App connection <span id="deviceLabel"></span></summary>
+      <div class="conn">
+        <label for="appBase">Job Finder app address</label>
+        <input id="appBase" type="text" placeholder="http://127.0.0.1:8787" />
+        <label for="accessKey">Access key <span class="hint">(only for an app on another computer)</span></label>
+        <input id="accessKey" type="password" placeholder="Job Finder → Settings → Network access" autocomplete="off" />
+        <label for="deviceName">This device's name <span class="hint">(shown in Job Finder → Devices)</span></label>
+        <input id="deviceName" type="text" placeholder="e.g. Office laptop" maxlength="60" />
+        <button id="saveBase" class="secondary full" type="button">Connect</button>
+        <p id="connResult" class="status-line" hidden></p>
+        <label class="check remote-allow" title="Job Finder's Remote view shows and controls this Chrome's tab (Devices → Remote view). Chrome shows a “started debugging this browser” bar while it does.">
+          <input id="remoteAllowed" type="checkbox" /> Allow remote control from Job Finder
+        </label>
+        <p id="remoteState" class="hint remote-state" hidden></p>
+      </div>
+    </details>
+
+    <details id="settings" class="conn-box settings-box">
+      <summary>Settings</summary>
+      <div class="conn">
+        <label class="check human-row" title="On: Fill clicks each field and types the answer key by key, picks options and chooses dates in calendars, like a person (Chrome shows a “started debugging this browser” bar while it runs). Off: Fill puts the values in directly, faster.">
+          <input id="humanInput" type="checkbox" /> Bid like a human
+        </label>
+        <p class="hint">Fill clicks each field and types the answer key by key. Off: the values are put in directly (faster).</p>
+        <label class="check human-row" title="Keeps a connection to the Mouse server on this computer (mouse-server/mouse_server.py), which moves and clicks your real mouse pointer. Fill doesn't use it: it is for code that calls the real mouse (lib/human.js installRealMouse, lib/mouse.js realMouse).">
+          <input id="mouseConnect" type="checkbox" /> Connect to the Mouse server
+        </label>
+        <p class="hint">Needs the Mouse Server app running on this computer (install it with Mouse-Server-Setup.exe; it starts with Windows and sits in the tray).</p>
+        <p id="mouseState" class="hint remote-state" hidden></p>
+        <div class="btn-row small-btns" id="mouseTools" hidden>
+          <button id="testMouse" class="secondary" type="button" title="Adds a test button to this tab and clicks it with the real mouse">Test the real mouse</button>
+        </div>
+        <label class="resume-format-row" for="resumeFormat">Attach my resume as
+          <select id="resumeFormat" title="The file Fill and Fill email attach (the tailored resume when generated, else yours)">
+            <option value="pdf">PDF</option>
+            <option value="docx">DOCX (Word)</option>
+          </select>
+        </label>
+        <p class="hint">The file Fill attaches to the application form and Fill email attaches to the email. PDF falls back to DOCX when Job Finder can't make one.</p>
+        <!-- Dark / light mode (theme.js) -->
+        <button class="theme-row theme-btn" type="button" data-theme-toggle>
+          <svg class="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10m0-5 1 3h-2zm0 20-1-3h2zM2 12l3-1v2zm20 0-3 1v-2zM4.9 4.9l2.8 1.4-1.4 1.4zm14.2 14.2-2.8-1.4 1.4-1.4zM4.9 19.1l1.4-2.8 1.4 1.4zM19.1 4.9l-1.4 2.8-1.4-1.4z"/></svg><svg class="i-moon" viewBox="0 0 24 24"><path d="M12.3 2a10 10 0 1 0 9.7 12.4A8 8 0 0 1 12.3 2"/></svg>
+          <span class="theme-text">
+            <span class="theme-name"><span class="when-dark">Dark mode</span><span class="when-light">Light mode</span></span>
+            <span class="hint"><span class="when-dark">Click to switch to light mode</span><span class="when-light">Click to switch to dark mode</span></span>
+          </span>
+        </button>
+      </div>
+    </details>
+  </main>
+
+  <!-- The help icons' message (hover a ? icon, or click it to keep it open) -->
+  <div id="helpTip" class="help-tip" role="tooltip" hidden></div>
+
+  <button id="toTop" class="to-top" type="button" title="Back to top" aria-label="Back to top" hidden>
+    <svg viewBox="0 0 24 24"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg>
+  </button>
+
+  <dialog id="dialog">
+    <form method="dialog">
+      <h3 id="dialogTitle"></h3>
+      <div id="dialogBody"></div>
+      <div class="row end">
+        <button id="dialogCancel" value="cancel" class="secondary" hidden>Cancel</button>
+        <button id="dialogOk" value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

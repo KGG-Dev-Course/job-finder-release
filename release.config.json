@@ -1,0 +1,12 @@
+{
+  "sourceDir": "../generator5",
+  "branch": "main",
+  "macWorkflow": "build-mac.yml",
+  "includePortable": true,
+  "includeMouseServer": true,
+  "extensions": [
+    { "from": "site-extension", "slug": "site-bidder", "asset": "Site-Bidder" },
+    { "from": "link-scraper", "slug": "job-link-scraper", "asset": "Job-Link-Scraper" },
+    { "from": "mail-extension", "slug": "mail-box", "asset": "Mail-Box" }
+  ]
+}

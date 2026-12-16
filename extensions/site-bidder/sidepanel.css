@@ -1,0 +1,312 @@
+/* Site Bidder panel. Shared look: styles.css. */
+select {
+  background: var(--input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font: inherit;
+  font-weight: 600;
+}
+select:focus { outline: none; border-color: var(--primary); }
+.tab-hint { margin: 0 0 10px; font-size: 12px; color: var(--warn-text); }
+.tab-hint button.link { font-size: 12px; padding: 0; }
+.tab-hint.ok { color: var(--ok); }
+.tab-hint.bad { color: var(--error); }
+
+/* Not connected to Job Finder (hidden while connected) */
+.conn-alert { display: flex; align-items: flex-start; gap: 8px; }
+.conn-alert .dot { margin-top: 6px; background: var(--error); }
+.conn-alert .grow { flex: 1; min-width: 0; }
+.conn-alert button.link { padding: 0; font-size: inherit; }
+.conn-alert[hidden] { display: none; }
+
+#grabHint { margin: 6px 0 0; }
+.field.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field.two label { display: block; margin-bottom: 4px; }
+#jobDesc { min-height: 96px; }
+.details-fold { margin-top: 10px; }
+.details-fold textarea { margin-top: 6px; font-size: 12px; }
+.details-fold .field { margin: 8px 0; }
+
+/* The grabbed job in one line (its description, URL and details are under Job details) */
+.job-summary { margin-top: 10px; background: var(--panel-2); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+.job-summary-title { font-weight: 600; word-break: break-word; }
+.job-summary .hint { margin-top: 2px; word-break: break-all; }
+.job-summary[hidden] { display: none; }
+
+.auto-row { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.auto-fill { font-size: 12.5px; }
+.auto-fill:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+
+/* Settings (bid like a human, dark / light mode) */
+.settings-box .human-row { margin: 0; font-weight: 600; font-size: 12.5px; }
+.settings-box .hint { margin: 0 0 4px; font-size: 11.5px; }
+.settings-box .theme-row { margin-top: 8px; }
+.settings-box .resume-format-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 2px; font-weight: 600; font-size: 12.5px; }
+.settings-box .resume-format-row select { width: auto; }
+
+/* Dark / light mode switch (Settings) */
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+}
+.theme-row:hover { background: var(--panel-2); }
+.theme-row svg { width: 18px; height: 18px; fill: currentColor; flex: none; color: var(--muted); }
+.theme-text { display: flex; flex-direction: column; min-width: 0; }
+.theme-name { font-weight: 600; font-size: 12.5px; }
+.theme-text .hint { font-size: 11.5px; }
+:root[data-theme="light"] .theme-row .when-dark,
+:root:not([data-theme="light"]) .theme-row .when-light { display: none; }
+.dup { margin-top: 10px; border-left: 3px solid var(--warn); background: rgba(240, 180, 41, 0.08); border-radius: 6px; padding: 6px 9px; font-size: 12px; }
+.app-field { margin-top: 12px; }
+.app-field textarea { min-height: 200px; font-size: 12.5px; line-height: 1.45; }
+.copy-link { margin-left: auto; font-size: 12px; }
+.fill-row { margin-top: 10px; }
+#applyHint { margin: 8px 0 0; }
+.details-fold .field.two { margin: 0 0 8px; }
+#attachRow { margin-top: 4px; }
+.qa > .btn-row { margin-top: 6px; align-items: center; }
+
+.result-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; font-size: 12.5px; }
+.result-head .dot { margin-top: 5px; }
+.result-head .grow { flex: 1; min-width: 0; word-break: break-word; }
+
+
+/* ---------- Apply: how-to, the questions list, the job match ---------- */
+.result { margin-top: 10px; background: var(--panel-2); border-radius: 10px; padding: 10px; }
+
+.how { margin: 0 0 10px; padding-left: 18px; color: var(--muted); font-size: 12px; }
+.how li { margin: 1px 0; }
+.how b { color: var(--text); font-weight: 600; }
+.apply-btns { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
+.apply-btns button { min-width: 0; }
+.apply-btns:has(#fill[hidden]) { grid-template-columns: 1fr; } /* Fill shows after Scrape questions */
+.ai-toggle { margin-top: 10px; color: var(--muted); font-size: 12px; }
+
+.qa { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.qa-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.qa-head .grow { flex: 1; }
+.legend { display: inline-flex; align-items: center; gap: 4px; }
+.qa ol { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; }
+.qa li { padding: 7px 8px; border-radius: 8px; background: var(--panel-2); margin-bottom: 5px; font-size: 12.5px; }
+.qa .q { word-break: break-word; display: flex; align-items: flex-start; gap: 4px; }
+.qa .q .qt { flex: 0 1 auto; min-width: 0; }
+.qa .q .qt.edited { font-style: italic; border-bottom: 1px dashed var(--muted); }
+.qa .qtools { margin-left: auto; display: inline-flex; gap: 3px; flex: none; opacity: 0.55; transition: opacity 0.15s; }
+.qa li:hover .qtools, .qa .qtools:focus-within { opacity: 1; }
+.qa .qbtn { font-size: 10.5px; padding: 1px 6px; line-height: 15px; }
+.qa .qedit-wrap { display: flex; flex-direction: column; gap: 4px; }
+.qa .qedit { resize: vertical; }
+.qa .qedit-bar { display: flex; gap: 4px; }
+.qa .opts { color: var(--muted); font-size: 11.5px; margin-top: 2px; word-break: break-word; }
+.qa li.empty { box-shadow: inset 2px 0 0 var(--warn); }
+.qa .req { color: var(--error); font-weight: 700; }
+.qa .a { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.qa .ans {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: var(--input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font: inherit;
+  font-size: 12.5px;
+}
+.qa select.ans { padding: 3px 5px; font-weight: 400; }
+.qa textarea.ans { resize: vertical; }
+.qa .a .txt { flex: 1; min-width: 0; color: var(--ok-text); white-space: pre-wrap; word-break: break-word; }
+.qa .keep { flex: none; font-size: 10.5px; padding: 1px 6px; }
+
+.src { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; line-height: 17px; white-space: nowrap; flex: none; }
+.src.profile { background: rgba(157, 184, 255, 0.16); color: var(--link); }
+.src.default { background: rgba(142, 68, 173, 0.25); color: var(--purple-text); }
+.src.answer, .src.edited { background: rgba(60, 207, 127, 0.16); color: var(--ok); }
+.src.ai { background: rgba(240, 180, 41, 0.16); color: var(--warn); }
+.src.consent, .src.resume { background: var(--panel); color: var(--muted); }
+.src.none, .src.profile-missing { background: rgba(255, 123, 114, 0.12); color: var(--error); }
+
+.answers { margin-top: 12px; }
+#answers { min-height: 140px; font-size: 12.5px; }
+
+.match { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+#jobCard .match { margin: 10px 0 0; padding: 10px 0 0; border-bottom: 0; border-top: 1px solid var(--line); }
+.match-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+.match-head .grow { flex: 1; min-width: 0; }
+.score-badge { flex: none; font-size: 18px; font-weight: 700; border-radius: 8px; padding: 3px 9px; min-width: 38px; text-align: center; }
+.score-badge.ok { background: rgba(60, 207, 127, 0.16); color: var(--ok); }
+.score-badge.warn { background: rgba(240, 180, 41, 0.16); color: var(--warn); }
+.score-badge.bad { background: rgba(255, 123, 114, 0.14); color: var(--error); }
+.match-list { list-style: none; margin: 0; padding: 0; }
+.match-list li { margin: 3px 0; padding-left: 16px; position: relative; word-break: break-word; }
+.match-list li::before { position: absolute; left: 0; }
+.match-list li.ok::before { content: "✔"; color: var(--ok); }
+.match-list li.bad::before { content: "✖"; color: var(--error); }
+
+.fold.profile { margin-top: 12px; }
+.profile-list { margin: 6px 0; max-height: 260px; overflow: auto; font-size: 12px; }
+.profile-list dt { color: var(--muted); margin-top: 6px; }
+.profile-list dd { margin: 1px 0 0; word-break: break-word; }
+.profile-list dd .v { display: inline-block; background: var(--input); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; margin: 1px 3px 1px 0; }
+.profile-list dd .v.resume { border-style: dashed; color: var(--muted); }
+
+/* Remote view switch (App connection) */
+.conn .remote-allow { margin-top: 12px; }
+.remote-state { margin: 2px 0 0 22px; font-size: 12px; }
+.remote-state.ok { color: var(--ok); }
+.remote-state.error { color: var(--error); }
+
+/* Email card: the addresses found in the job description (click one to send to it) */
+.email-found { margin-top: 6px; align-items: center; }
+.email-found .found-label { font-size: 11.5px; color: var(--muted); }
+.email-found button.chip { cursor: pointer; color: inherit; font: inherit; font-size: 11.5px; }
+.email-found button.chip:hover { border-color: var(--primary); }
+.email-found button.chip.ok { cursor: default; }
+.email-sender { margin: 4px 0 0; }
+#genEmail { margin-top: 12px; }
+
+/* Collapsible steps: the chevron (or the step's title) folds the card down to its head */
+.collapsible > .card-head .step, .collapsible > .card-head h2 { cursor: pointer; user-select: none; }
+.collapse-btn { margin-left: auto; padding: 3px; }
+.collapse-btn svg { transition: transform 0.15s; }
+.card.collapsed > .card-head { margin-bottom: 0; }
+.card.collapsed > :not(.card-head) { display: none !important; }
+.card.collapsed .collapse-btn svg { transform: rotate(-90deg); }
+
+/* Project links: the next link to bid on, the one being bid on, the list */
+.links-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.links-auto { margin-top: 8px; }
+/* Auto-bid: start / stop, pause and limit, what it is doing, one line per link tried */
+.pilot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pilot-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pilot-row button svg { width: 16px; height: 16px; fill: currentColor; vertical-align: -3px; margin-right: 4px; }
+.pilot-num { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.pilot-num input { width: 52px; padding: 3px 6px; font-size: 12px; }
+.pilot-state { margin: 8px 0 0; }
+.pilot-state.ok { color: var(--ok); }
+.pilot-state.error { color: var(--error); }
+.pilot-log { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow-y: auto; font-size: 12px; }
+.pilot-log li { padding: 3px 0; border-bottom: 1px dashed var(--border); word-break: break-word; }
+.pilot-log li b { margin-right: 4px; }
+.pilot-log li.ok b { color: var(--ok); }
+.pilot-log li.draft b { color: var(--warn); }
+.pilot-log li.bad b { color: var(--error); }
+.pilot-log li.skip b { color: var(--muted); }
+#linkNowMeta { word-break: break-word; }
+#linksBox { margin-top: 8px; }
+.links-list { list-style: none; margin: 0; padding: 0 2px 0 0; max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.links-list button { display: block; width: 100%; text-align: left; white-space: normal; background: var(--panel-2); color: var(--text); margin-bottom: 5px; font-size: 12.5px; }
+.links-list button:hover:not(:disabled) { background: var(--gray-hover); }
+.links-list .hint { word-break: break-word; }
+.links-list .t { font-weight: 600; word-break: break-word; }
+
+/* Fill report: folded by default */
+.fold-report > summary { cursor: pointer; font-weight: 600; user-select: none; }
+.fold-report > summary::marker { color: var(--muted); }
+.fold-report.has-problems > summary #fillReportSum::after { content: " · needs a look"; color: var(--error-text); font-weight: 600; }
+.fold-report[open] > summary { margin-bottom: 4px; }
+.fold-report[hidden] { display: none; }
+#fillReportBody { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Help icons (?) and their message */
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: help;
+}
+.help-btn svg { width: 15px; height: 15px; fill: currentColor; }
+.help-btn:hover, .help-btn.open { color: var(--primary); background: var(--panel-2); }
+.card-head .help-btn { margin-left: 2px; }
+.label-row .help-btn { margin-left: 2px; margin-right: auto; }
+.help-tip {
+  position: fixed;
+  z-index: 30;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+  line-height: 1.45;
+  max-height: 60vh;
+  overflow: auto;
+}
+.help-tip[hidden] { display: none; }
+.help-tip > * { margin: 0; color: var(--text); }
+.help-tip > * + * { margin-top: 6px; }
+.help-tip .how { padding-left: 18px; color: var(--text); }
+.help-tip .how li + li { margin-top: 4px; }
+
+/* Back to top */
+.to-top {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 20;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+.to-top:hover:not(:disabled) { background: var(--primary-hover); }
+.to-top svg { width: 20px; height: 20px; }
+.to-top[hidden] { display: none; }
+
+/* Verification code (Apply step): Mail Box reads the email, the code is filled on the page */
+.code-box { margin-top: 12px; border: 1px dashed var(--border); border-radius: 9px; padding: 8px 10px; }
+.code-box.waiting { border-style: solid; border-color: var(--primary); }
+.code-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.code-head .grow, .code-box .btn-row .grow { flex: 1; min-width: 0; }
+.code-box .btn-row { margin-top: 6px; align-items: center; }
+.code-box button svg { width: 15px; height: 15px; fill: currentColor; vertical-align: -3px; margin-right: 4px; }
+.code-box .auto-code { font-size: 11.5px; align-items: center; }
+.code-result { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.code-result[hidden] { display: none; }
+.code-value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; padding: 2px 10px; border-radius: 7px; background: var(--primary-soft); color: var(--primary-text); user-select: all; }
+.code-value.is-link { font-family: inherit; font-size: 12.5px; letter-spacing: 0; user-select: none; }
+.code-status { margin: 6px 0 0; word-break: break-word; }
+.code-status:empty { display: none; }
+
+/* Send with Mail Box (Email step) */
+.send-row { margin: 10px 0 4px; align-items: center; gap: 8px; }
+.send-row button svg { width: 15px; height: 15px; fill: currentColor; vertical-align: -3px; margin-right: 4px; }
+.send-row .grow { flex: 1; min-width: 0; font-size: 11.5px; }
+.send-row .bad { color: var(--warn-text); }
+.mail-state { margin: 2px 0 8px; word-break: break-word; }
+.mail-state.ok { color: var(--ok); }
+.mail-state.bad { color: var(--error); }
+
+/* The resume this extension works for on this device (Job Finder -> Devices) */
+.resume-bar { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; font-weight: 600; word-break: break-word; }
+.resume-bar.warn { color: var(--warn-text); }
+
+/* Step 3's bid bar: the draft kept in Job Finder, and Applied */
+.bid-bar { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.bid-bar .btn-row { margin-top: 6px; }
+.bid-bar.done { border-color: var(--green); }
+
+.pilot-sched { margin: 6px 0 0; word-break: break-word; }
+.pilot-sched.warn { color: var(--warn-text); }
