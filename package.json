@@ -2,6 +2,7 @@
   "name": "job-finder-release",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Publishes the Job Finder installers and Chrome extensions as GitHub releases.",
   "type": "module",
   "engines": {

@@ -134,3 +134,11 @@ Your data stays on the computer that runs Job Finder, in its own database. The e
 only the app's address, the access key and a device name. When you use the AI features, job
 descriptions, your resume and form questions are sent to OpenAI with your key. A `.jfbackup` file
 contains every setting, including your OpenAI key, so store it somewhere safe.
+
+## License
+
+[MIT](LICENSE) © 2026 KGG-Dev-Course.
+
+The Job Finder installers include third-party software under its own license:
+[MySQL](https://www.mysql.com/) (GPL 2.0) and [cloudflared](https://github.com/cloudflare/cloudflared)
+(Apache 2.0). Their license files are installed with the app.
