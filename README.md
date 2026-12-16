@@ -1,5 +1,7 @@
 # Job Finder
 
+[![Latest release](https://img.shields.io/github/v/release/KGG-Dev-Course/job-finder-release?label=release)](https://github.com/KGG-Dev-Course/job-finder-release/releases/latest)
+
 Job Finder finds jobs, applies to them and keeps track of every application. It comes in two parts:
 
 - **The Job Finder app** for Windows or Mac. It holds your resumes, applications, emails and
