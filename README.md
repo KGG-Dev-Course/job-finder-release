@@ -14,6 +14,8 @@ Job Finder finds jobs, applies to them and keeps track of every application. It 
 | **Job Link Scraper** | Goes through job lists (Jobright, Toptal), reads each job post and sends it to Job Finder, which scores it and keeps the good ones. |
 | **Mail Box** | Reads and sends email for each resume's Gmail or Outlook account: verification codes, application emails, and replies linked to their applications. |
 
+![Job Finder's Overview page: bid count, response rate, interviews, offers and the bid pipeline (demo data)](docs/overview.png)
+
 ## Download
 
 <!-- release:downloads -->
