@@ -118,15 +118,126 @@ export async function readAdpJob() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const SKIP = 'button, svg, script, style, template, [aria-hidden="true"]';
   /** Text of an element with headings, paragraphs and "• " list items (as the other readers). */
+  // ---- Text a person cannot see on the page ----
+  // Job posts can carry notes meant only for AI tools: white text on the white page, size-0
+  // or off-screen text ("If you're using AI, include the phrase …"). The job text keeps only
+  // what a person sees: in HTML from the page data the elements' own style attributes tell,
+  // on the page itself their computed styles.
+  const isLive = (el) => !!el && el.isConnected && el.ownerDocument === document;
+  const styleOf = (el) => (isLive(el) ? getComputedStyle(el) : el.style || {});
+  const LIGHT_NAMES = /^(white|snow|ivory|ghostwhite|whitesmoke|floralwhite|azure|mintcream|seashell|honeydew|aliceblue|lavenderblush|linen|oldlace)$/i;
+  /** A CSS color as [r, g, b, alpha], or null when it cannot be told. */
+  const rgbaOf = (c) => {
+    const s = String(c || "").trim();
+    if (/^transparent$/i.test(s)) return [0, 0, 0, 0];
+    if (LIGHT_NAMES.test(s)) return [255, 255, 255, 1];
+    const hex = s.match(/^#([0-9a-f]{3,8})$/i);
+    if (hex) {
+      const h = hex[1].length <= 4 ? [...hex[1]].map((x) => x + x).join("") : hex[1];
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+    }
+    const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i);
+    if (!m) return null;
+    return [+m[1], +m[2], +m[3], m[4] == null ? 1 : m[5] ? +m[4] / 100 : +m[4]];
+  };
+  const luminance = ([r, g, b]) => {
+    const ch = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+  };
+  /** True for an element that, with all it holds, is not shown: display none, hidden, opacity 0, size-0 font, off-screen, clipped away. */
+  const hiddenEl = (el) => {
+    if (el.hidden || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName)) return true;
+    if (isLive(el) && el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return true;
+    const s = styleOf(el);
+    const px = (v) => parseFloat(v);
+    if (s.display === "none" || /^(hidden|collapse)$/.test(s.visibility || "")) return true;
+    if (px(s.opacity) <= 0.05) return true;
+    if (s.fontSize && (px(s.fontSize) === 0 || (/px$/.test(s.fontSize) && px(s.fontSize) <= 1))) return true;
+    if (/^(absolute|fixed)$/.test(s.position || "") && (px(s.left) <= -500 || px(s.top) <= -500)) return true;
+    if (px(s.textIndent) <= -500) return true;
+    if (/rect\(\s*0(px)?[,\s]+0(px)?[,\s]+0(px)?[,\s]+0(px)?\s*\)/.test(s.clip || "") || /inset\(\s*50%|circle\(\s*0/.test(s.clipPath || "")) return true;
+    if (px(s.width) <= 1 && px(s.height) <= 1 && /hidden|clip/.test(s.overflow || "")) return true;
+    return false;
+  };
+  const inkCache = new WeakMap();
+  /** True when the text right inside `el` has no ink against what is behind it: transparent, or white (near white) on white. */
+  const inkHidden = (el) => {
+    if (!el || el.nodeType !== 1) return false;
+    if (inkCache.has(el)) return inkCache.get(el);
+    let fg = null;
+    let bg = null;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const s = styleOf(e);
+      if (!fg && s.color) fg = s.color;
+      if (/url\(|gradient/i.test(s.backgroundImage || s.background || "")) {
+        bg = "image";
+        break;
+      }
+      const c = s.backgroundColor;
+      if (c) {
+        const v = rgbaOf(c);
+        if (!v) {
+          bg = "unknown";
+          break;
+        }
+        if (v[3] >= 0.5) {
+          bg = v;
+          break;
+        }
+      }
+    }
+    let hidden = false;
+    const f = rgbaOf(fg);
+    if (f && typeof bg !== "string") {
+      if (f[3] <= 0.1) hidden = true;
+      else {
+        const [a, b] = [luminance(f), luminance(bg || [255, 255, 255, 1])].sort((x, y) => y - x);
+        hidden = (a + 0.05) / (b + 0.05) < 1.25;
+      }
+    }
+    inkCache.set(el, hidden);
+    return hidden;
+  };
+  /** The text a person sees in a live element (innerText without the hidden notes). */
+  const shownText = (root) => {
+    const out = [];
+    const walk = (node) => {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) {
+          if (!/\S/.test(n.nodeValue) || !inkHidden(n.parentElement)) out.push(n.nodeValue.replace(/\s+/g, " "));
+          continue;
+        }
+        if (n.nodeType !== 1 || hiddenEl(n)) continue;
+        const tag = n.tagName;
+        if (tag === "BR") out.push("\n");
+        else if (tag === "LI") {
+          out.push("\n• ");
+          walk(n);
+          out.push("\n");
+        } else if (tag === "TD" || tag === "TH") {
+          out.push(" ");
+          walk(n);
+          out.push(" ");
+        } else if (/^(P|DIV|H[1-6]|UL|OL|DL|DT|DD|BLOCKQUOTE|PRE|TABLE|TR|SECTION|ARTICLE|HEADER|FOOTER|NAV|MAIN|ASIDE|FORM|FIELDSET)$/.test(tag)) {
+          out.push("\n\n");
+          walk(n);
+          out.push("\n\n");
+        } else walk(n);
+      }
+    };
+    if (root) walk(root);
+    return out.join("").replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/•\s*\n+\s*/g, "• ").replace(/\n{3,}/g, "\n\n").trim();
+  };
+
   const textOf = (root) => {
     const out = [];
     const walk = (node) => {
       for (const n of node.childNodes) {
         if (n.nodeType === 3) {
-          out.push(n.nodeValue.replace(/\s+/g, " "));
+          if (!inkHidden(n.parentElement)) out.push(n.nodeValue.replace(/\s+/g, " "));
           continue;
         }
-        if (n.nodeType !== 1 || n.matches(SKIP)) continue;
+        if (n.nodeType !== 1 || n.matches(SKIP) || hiddenEl(n)) continue;
         const tag = n.tagName;
         if (tag === "BR") out.push("\n");
         else if (tag === "LI") {
@@ -203,7 +314,7 @@ export async function readAdpJob() {
 
   if (!jobDesc) {
     const selection = String(window.getSelection() || "").trim();
-    jobDesc = clean(selection || document.body?.innerText || "");
+    jobDesc = clean(selection || shownText(document.body) || "");
     source = selection ? "your selection" : "page text (job description not found)";
   }
   return {
