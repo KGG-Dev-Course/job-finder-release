@@ -20,11 +20,14 @@ export function pageSnapshot(root, labels = [], maxHtml = 150000) {
   const DROP = "script, style, noscript, link, meta, template, iframe, canvas, video, audio, picture";
 
   /** A cleaned copy of `el` as HTML: hidden parts out, inputs with their current values, at most `max` characters. */
-  const htmlOf = (el, max) => {
+  const htmlOf = (el, max, depth = 0) => {
     const orig = [el, ...el.querySelectorAll("*")];
     const copy = el.cloneNode(true);
     const twin = [copy, ...copy.querySelectorAll("*")];
     const drop = [];
+    // Web components that draw their control in an open shadow root (ADP's <wfn-dropdown-list>,
+    // SmartRecruiters' spl-*): what they draw, inside <!--shadow--> … <!--/shadow-->.
+    const shadows = [];
     for (let i = 0; i < orig.length; i++) {
       const o = orig[i];
       const c = twin[i];
@@ -58,8 +61,14 @@ export function pageSnapshot(root, labels = [], maxHtml = 150000) {
         if (o.type === "file") c.setAttribute("data-files", [...(o.files || [])].map((f) => f.name).join(", "));
       }
       if (o.tagName === "OPTION" && o.selected) c.setAttribute("selected", "");
+      if (o.shadowRoot && depth < 4 && o.tagName.includes("-") && !/ICON|SPINNER|TOOLTIP/i.test(o.tagName)) shadows.push([c, o.shadowRoot]);
     }
     for (const c of drop) c.remove();
+    for (const [c, root] of shadows) {
+      if (c !== copy && !copy.contains(c)) continue; // dropped (hidden)
+      const inner = [...root.children].filter((x) => !x.matches(DROP)).map((x) => htmlOf(x, 6000, depth + 1)).join("");
+      if (inner) c.insertAdjacentHTML("afterbegin", `<!--shadow-->${inner}<!--/shadow-->`);
+    }
     // Long text: cut.
     const walk = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {

@@ -135,6 +135,9 @@ export async function readWorkableJob() {
   const form = [];
   let resumeUpload = null;
   let referencesUpload = null;
+  // "Please attach cover letter." (Jenzabar): a cover letter file, written for the job by Fill when required.
+  let coverLetterUpload = null;
+  const COVER_LETTER = /\bcover ?letter\b|\bmotivation(al)? letter\b/i;
   const REFERENCES = /\breferen(ce|ces)\b|\breferees?\b/i;
   const skipped = [];
   for (const sec of Array.isArray(sections) ? sections : []) {
@@ -147,6 +150,7 @@ export async function readWorkableJob() {
       if (f.type === "file") {
         if (f.id === "resume" || /resume|\bcv\b|curriculum/i.test(label)) resumeUpload = { required: !!(resumeUpload?.required || f.required) };
         else if (REFERENCES.test(label)) referencesUpload = { required: !!(referencesUpload?.required || f.required) };
+        else if (COVER_LETTER.test(label)) coverLetterUpload = { required: !!(coverLetterUpload?.required || f.required) };
         else skipped.push(label);
         continue;
       }
@@ -284,6 +288,10 @@ export async function readWorkableJob() {
     jobTitle ||= clean(document.querySelector("h1")?.textContent || document.title.split("|")[0]);
   }
   const url = post?.url || (id ? location.href.split(/[?#]/)[0].replace(/\/apply\/?$/, "/") : location.href.split("#")[0]);
+  // A job taken down ("This job is not available anymore | Jobs by Workable"): nothing to apply to.
+  if (!form.length && /not available any ?more|no longer (available|accepting)|job (has been |is )?closed/i.test(`${document.title}\n${(document.querySelector("main") || document.body)?.innerText?.slice(0, 2000) || ""}`)) {
+    return { ok: false, error: "This Workable job is not available any more: skip it.", url, jobTitle, company, jobDesc: "" };
+  }
   return {
     ok: !!jobDesc,
     error: jobDesc ? "" : "Cannot find the job on this page.",
@@ -294,6 +302,7 @@ export async function readWorkableJob() {
     details,
     form,
     resumeUpload,
+    coverLetterUpload,
     referencesUpload,
     extra: { source, skipped },
   };
@@ -349,7 +358,7 @@ export async function fillWorkableApply(values, labels, form = {}) {
     setTimeout(() => (box.style.outline = old), 1500);
   };
   const ROOT = 'form[data-ui="application-form"]';
-  const report = { ok: true, filled: [], failed: [], opened: false, openedText: "", attached: "", attachedReferences: "" };
+  const report = { ok: true, filled: [], failed: [], opened: false, openedText: "", attached: "", attachedReferences: "", attachedCoverLetter: "" };
 
   // ---- the Apply now dialog, and its form (it is loaded after the dialog opens) ----
   const ready = () => {
@@ -437,6 +446,38 @@ export async function fillWorkableApply(values, labels, form = {}) {
         else report.failed.push("References: the upload didn't finish: attach it on the page");
       } catch (e) {
         report.failed.push(`References: ${e.message}`);
+      }
+    }
+  }
+
+  // ---- Upload questions by their label: the field's whole box (Workable's class names change:
+  // "styles__field--…" or "styles--3IYUq"), the one holding the label its aria-labelledby names ----
+  const uploadLabel = (el) => clean((el.getAttribute("aria-labelledby") || "").split(/\s+/).map((x) => (/_label$/.test(x) ? document.getElementById(x)?.textContent || "" : "")).join(" "));
+  const uploadBox = (el) => {
+    const lab = (el.getAttribute("aria-labelledby") || "").split(/\s+/).map((x) => document.getElementById(x)).find(Boolean);
+    let n = el.parentElement;
+    for (let i = 0; n && i < 8 && lab && !n.contains(lab); i++) n = n.parentElement;
+    return lab && n?.contains(lab) ? n : boxOf(el);
+  };
+  const uploaded = (el) => !!el.files?.length || hasFile(uploadBox(el));
+
+  // ---- Cover letter upload ("Please attach cover letter.": only sent when the form requires one) ----
+  if (form.coverLetter?.base64) {
+    const input = [...root.querySelectorAll('input[type="file"]')].find((el) => el.getAttribute("data-ui") !== "resume" && /\bcover ?letter\b|\bmotivation(al)? letter\b/i.test(uploadLabel(el)));
+    if (!input) report.failed.push("Cover letter: no upload in the form");
+    else if (!uploaded(input)) {
+      try {
+        const bytes = Uint8Array.from(atob(form.coverLetter.base64), (c) => c.charCodeAt(0));
+        const dt = new DataTransfer();
+        dt.items.add(new File([bytes], form.coverLetter.name, { type: form.coverLetter.type }));
+        input.files = dt.files;
+        fire(input, "input");
+        fire(input, "change");
+        for (let i = 0; i < 50 && !hasFile(uploadBox(input)); i++) await sleep(200);
+        if (uploaded(input)) report.attachedCoverLetter = form.coverLetter.name;
+        else report.failed.push("Cover letter: the upload didn't finish: attach it on the page");
+      } catch (e) {
+        report.failed.push(`Cover letter: ${e.message}`);
       }
     }
   }
@@ -685,6 +726,14 @@ export async function fillWorkableApply(values, labels, form = {}) {
     }
     if (reason) report.failed.push(`${label}: ${reason}`);
     else report.filled.push(label);
+  }
+
+  // A required upload still empty (RevStar's "Photo"; a document Fill has no file for): the browser
+  // won't send the form ("Please select a file."), so it is said here, before any Submit.
+  for (const input of root.querySelectorAll('input[type="file"][required]')) {
+    if (uploaded(input)) continue;
+    const name = uploadLabel(input) || clean(uploadBox(input).innerText).split(/\n/)[0].slice(0, 80) || "A file upload";
+    if (!report.failed.some((x) => x.startsWith(`${name}:`))) report.failed.push(`${name}: a required upload Fill has no file for: attach it on the page`);
   }
 
   if (!report.filled.length && !report.attached) {

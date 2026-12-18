@@ -2450,7 +2450,9 @@ async function onFill({ chain = 0, lead = "" } = {}) {
         rep.skipped?.length ? `Not on the page (optional): ${rep.skipped.join("; ")}.` : "",
         next,
       ].filter(Boolean).join(" "),
-      problems || !rep.filled.length ? "error" : "ok",
+      // A step that only takes the resume (ADP's Resume, Workday's My Experience after its resume
+      // read): attaching it is the whole step.
+      problems || (!rep.filled.length && !rep.attached) ? "error" : "ok",
       {
         brief: fillBrief(lead, rep, steps),
         step: lead.replace(/:\s*$/, ""),
@@ -2468,7 +2470,7 @@ async function onFill({ chain = 0, lead = "" } = {}) {
     watchForCode(tab.id, j);
     if (onward) go = { s, tabId: tab.id, filledLine };
     // Read by After Grab's Submit: filled with no problems, on this tab.
-    else return { ok: !problems && rep.filled.length > 0, filled: rep.filled.length, emptyRequired: rep.emptyRequired.length, tabId: tab.id, site: s, status: job().statusText || "" };
+    else return { ok: !problems && (rep.filled.length > 0 || !!rep.attached), filled: rep.filled.length, emptyRequired: rep.emptyRequired.length, tabId: tab.id, site: s, status: job().statusText || "" };
   } catch (e) {
     setStatus(`${lead}Fill failed: ${e.message}`, "error", { error: e });
   } finally {
@@ -2484,7 +2486,7 @@ async function onFill({ chain = 0, lead = "" } = {}) {
  * Type to Add Skills. Fix them on the page, then Save and Continue."
  */
 function fillBrief(lead, rep, steps) {
-  if (!rep.filled.length && !rep.failed.length && !rep.emptyRequired.length) return `${lead}Nothing was filled.`;
+  if (!rep.filled.length && !rep.failed.length && !rep.emptyRequired.length) return rep.attached ? `${lead}Attached ${rep.attached}.` : `${lead}Nothing was filled.`;
   const names = problemNames([...rep.failed, ...rep.emptyRequired]);
   const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3} more` : "");
   return `${lead}Filled ${rep.filled.length}; ${names.length} not filled${names.length ? `: ${shown}` : ""}. Fix ${names.length === 1 ? "it" : "them"} on the page${steps ? ", then Save and Continue" : ""}.`;

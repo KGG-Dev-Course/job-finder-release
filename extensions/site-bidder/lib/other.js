@@ -62,7 +62,13 @@ const keyOf = (frameId, id) => `${frameId}:${id}`;
  * { fields (as read, for Fill), form, answers (the panel's shape), message, error, tokenLine }.
  */
 export async function grabQuestions(tabId, ai, { root = null, mainFrame = false, noFields = "" } = {}) {
-  const fields = await scanFields(tabId, true, { root, mainFrame });
+  let fields = await scanFields(tabId, true, { root, mainFrame });
+  // A step that just opened (ADP's Questions after Next: its Yes / No components render a moment
+  // later) may show no field yet: read again a few times before saying it has none.
+  for (let i = 0; !fields.length && i < 3; i++) {
+    await sleep(1500);
+    fields = await scanFields(tabId, true, { root, mainFrame });
+  }
   if (!fields.length) throw new Error(noFields || "No form fields on this page. Open the application form first, then Scrape questions.");
   return answerFields(fields, ai);
 }

@@ -506,7 +506,7 @@ export async function adpStep(root, action = "state", _want = null, opts = null)
   if (action === "state") return state();
 
   if (action === "submit") {
-    const SENT = /thank you for (applying|your (application|interest))|application (has been|was) (successfully )?(submitted|received)|successfully submitted|you have successfully applied|you('|’)ve applied|you have already applied/i;
+    const SENT = /thank you for (applying|your (application|interest))|application (has been|was) (successfully )?(submitted|received)|successfully submitted|you have successfully applied|you('|’)ve applied|you have already applied|we('ve| have)? received your application/i;
     const sent = () => SENT.test(String(document.body?.innerText || "")) && !submitButton();
     if (sent()) return { ok: true, clicked: "", already: true };
     const b = submitButton();

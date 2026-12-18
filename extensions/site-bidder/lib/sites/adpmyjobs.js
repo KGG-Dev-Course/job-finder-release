@@ -25,6 +25,8 @@ export default {
   grabNote: () => "To apply: click Apply and sign in to ADP yourself (ADP sends a code), then Scrape questions and Fill on each step.",
   // After you sign in, each step of the application is read and filled by the generic reader.
   questions: "steps",
+  // Scrape on the job page itself (After Grab, Auto-bid): the application isn't open yet.
+  noFields: "The ADP application isn't open on this tab: click Apply on the job page and sign in to ADP yourself (your email or phone, then the code ADP sends), then Scrape questions on each step.",
   mainFrame: true,
   write: [],
   fill: null,

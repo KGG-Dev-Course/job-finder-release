@@ -279,7 +279,7 @@ export async function scrape(s, tabId, { job, ai, keepAll = true }) {
     const opts = {
       root: s.formRoot || null,
       mainFrame: !!s.mainFrame,
-      noFields: s.formRoot ? "No fields on this step of the dialog (e.g. Review): check it, then Submit there, or click Next and Scrape again." : "",
+      noFields: s.noFields || (s.formRoot ? "No fields on this step of the dialog (e.g. Review): check it, then Submit there, or click Next and Scrape again." : ""),
     };
     const parts = s.sections ? await sectionList(s, tabId) : [];
     // Workday's My Experience: an entry per job, school and language first (their Add buttons).
@@ -661,6 +661,8 @@ async function fillNow(s, tabId, { job: j, ai, attach }) {
     failed: [...failed, ...(r.failed || [])],
     // Optional questions the page doesn't show: not a problem (Submit still runs).
     skipped: r.skipped || [],
+    // Entries the filler took off the form (SmartRecruiters' half-read Experience entries).
+    removed: r.removed || [],
     emptyRequired: (j.form || []).filter((q) => q.required && !answerOf(j, q.id)).map((q) => q.label),
     opened: r.opened ? r.openedText || "opened the Apply dialog" : "",
     tailored,
@@ -1069,6 +1071,9 @@ async function submitInPage(root, mode) {
   const textOf = (el) => String(el.innerText || el.value || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
   const score = (el) => {
     const t = textOf(el);
+    // Gem's two submit buttons: "Apply and save" (keeps a Gem profile) and "Apply without saving".
+    if (/^apply without saving$/i.test(t)) return 4 + (el.type === "submit" ? 1 : 0) + (el.closest("form") ? 1 : 0);
+    if (/^apply and save$/i.test(t)) return 3;
     if (!t || t.length > 40 || /\b(cancel|back|previous|save|draft|search|subscribe|sign ?in|log ?in|newsletter)\b/i.test(t)) return 0;
     let n = 0;
     if (/^submit (my |your )?application$|^send (my )?application$|^submit & apply$/i.test(t)) n = 10;

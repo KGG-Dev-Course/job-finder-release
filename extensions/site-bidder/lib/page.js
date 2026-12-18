@@ -61,7 +61,7 @@ export async function readPageForJob(mode = "read", data = {}) {
     return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none";
   };
   // Custom radio/checkbox UIs often hide the real input but show its label.
-  const choiceVisible = (el) => visible(el) || visible(el.labels?.[0]) || visible(el.parentElement);
+  const choiceVisible = (el) => visible(el) || visible(el.labels?.[0]) || visible(el.parentElement) || (!!el.__jfHost && visible(el.__jfHost));
 
   /**
    * Close a dropdown menu that is still open. Escape does it, but inside a dialog it closes the
@@ -221,6 +221,8 @@ export async function readPageForJob(mode = "read", data = {}) {
   };
 
   const optionLabel = (el) => {
+    // A web component's radio (ADP's wfn-radio-button): the component's own text, read with it.
+    if (el.__jfOption) return el.__jfOption;
     if (el.labels && el.labels.length) {
       const t = clean([...el.labels].map((l) => l.innerText).join(" "));
       if (t) return t;
@@ -651,6 +653,29 @@ export async function readPageForJob(mode = "read", data = {}) {
     if (!h.shadowRoot || !h.tagName.includes("-") || done.has(h) || DEEP_SKIP.test(h.tagName) || h.matches(ANY_SEL) || h.querySelector(ANY_SEL)) continue;
     if (skip(h)) continue;
     const roots = shadowRootsIn(h);
+    // ADP's <wfn-radio-button value="Yes">Yes</wfn-radio-button> beside its "No" (each draws its
+    // radio in its own shadow root, with no role on the component): one Yes / No question, e.g. the
+    // required "Did any of our employees inform you about this position?". The radios are its options.
+    if (/RADIO-BUTTON$/.test(h.tagName) || roots.some((r) => r.querySelector('input[type="radio"]'))) {
+      const box = h.parentElement;
+      const hosts = box ? [...box.children].filter((x) => x.tagName === h.tagName && visible(x)) : [];
+      hosts.forEach((x) => done.add(x));
+      if (hosts.length < 2) continue;
+      const members = hosts.map((x) => {
+        const m = shadowRootsIn(x).flatMap((r) => [...r.querySelectorAll('input[type="radio"]')])[0] || x;
+        m.__jfOption = clean(x.textContent) || clean(x.getAttribute("value"));
+        m.__jfHost = x;
+        done.add(m);
+        return m;
+      });
+      const options = members.map((m) => m.__jfOption).filter(Boolean);
+      const q = box.closest('.qMainDiv, .additional-question, fieldset, [role="group"], [role="radiogroup"]');
+      const qLabel = q?.querySelector(".qLabel, legend, label");
+      const text = clean(qLabel?.innerText) || precedingText([box]);
+      const req = /\brequired\b/i.test(`${qLabel?.className || ""} ${q?.className || ""}`) || h.getAttribute("required") === "true";
+      if (text && options.length === members.length) add({ text, options, multiple: false }, { kind: "choice", members, multiple: false, req, hint: attrHint(h) });
+      continue;
+    }
     const find = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]).find((x) => !x.disabled && !done.has(x));
     // ADP's <sdf-select-simple> ("Select currency type"): a <div role="button" aria-expanded> that
     // opens a role="listbox" beside it.
@@ -684,7 +709,8 @@ export async function readPageForJob(mode = "read", data = {}) {
   // ----- scan / fill / check -----
 
   const isChecked = (el) =>
-    el.matches("input") ? el.checked : el.matches(TOGGLE_SEL) ? el.getAttribute("aria-pressed") === "true" : el.getAttribute("aria-checked") === "true";
+    el.__jfHost && (el.__jfHost.checked === true || el.__jfHost.hasAttribute("checked") || el.__jfHost.getAttribute("aria-checked") === "true") ? true
+      : el.matches("input") ? el.checked : el.matches(TOGGLE_SEL) ? el.getAttribute("aria-pressed") === "true" : el.getAttribute("aria-checked") === "true";
   const isEmpty = (f) => {
     if (f.kind === "text" && f.dateParts) return f.dateParts.some((p) => !String(p.el.value || "").trim());
     if (f.kind === "text") return !(f.el.isContentEditable ? f.el.innerText : f.el.value).trim();
@@ -695,6 +721,9 @@ export async function readPageForJob(mode = "read", data = {}) {
     if (f.kind === "consent") return !isChecked(f.el);
     if (f.kind === "combo") {
       if (f.prompt) return !promptChips(f.el).length;
+      // A web component's dropdown (ADP's <wfn-dropdown-list> State): the component holds the
+      // value, and shows the chosen option somewhere in its shadow root, not in its typing box.
+      if (f.host && hostHasValue(f)) return false;
       // A dropdown button still showing its placeholder ("Select One", "Please select").
       if (f.el.tagName === "BUTTON" || f.el.getAttribute("role") === "button") return PLACEHOLDER_OPTION.test(clean(f.el.innerText));
       // A dropdown that is a (read-only) text box showing its choice (HubSpot's "Platform Interest"):
@@ -708,7 +737,34 @@ export async function readPageForJob(mode = "read", data = {}) {
     }
     return false;
   };
+  /** A web component's dropdown has a value: its `value` property, or the option Fill picked shows in it. */
+  function hostHasValue(f) {
+    const h = f.host;
+    if (!h?.isConnected) return false;
+    let v;
+    try {
+      v = h.value;
+    } catch {
+      v = undefined;
+    }
+    if (typeof v === "string" ? v.trim() && !PLACEHOLDER_OPTION.test(clean(v)) : Array.isArray(v) ? v.length > 0 : v != null && typeof v === "object") return true;
+    if (!f.picked) return false;
+    // What it shows, not its (closed or open) option list.
+    let shownText = "";
+    for (const r of shadowRootsIn(h)) {
+      const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const p = n.parentElement;
+        if (p && !p.closest(`${OPTION_SEL}, [role="listbox"]`) && visible(p)) shownText += ` ${n.nodeValue}`;
+      }
+    }
+    const input = f.el?.tagName === "INPUT" ? clean(f.el.value) : "";
+    // (Not the norm() below: this runs in mode "check" too, which returns before it is set.)
+    const n = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return n(`${shownText} ${input}`).includes(n(f.picked));
+  }
   const isRequired = (f) => {
+    if (f.req) return true; // said by the question's own markup (ADP's "qLabel required")
     const el = f.el || f.members?.[0];
     if (el?.required || el?.getAttribute("aria-required") === "true") return true;
     // A web component's control (ADP's <wfn-dropdown-list required="true">): the component says it.
@@ -958,10 +1014,39 @@ export async function readPageForJob(mode = "read", data = {}) {
       await close();
       return `no option matches "${w}"`;
     }
+    const optText = clean(opt.innerText || opt.textContent);
     opt.scrollIntoView({ block: "nearest" });
     await press(opt);
     await sleep(250);
     if (isOpen()) await close();
+    if (f.host) {
+      // A web component's list (ADP's State): checked that it took the option; else picked once more
+      // (opened again, the option clicked), then with the keys (its search box, ArrowDown, Enter).
+      f.picked = optText;
+      await sleep(250);
+      if (isEmpty(f)) {
+        await press(el);
+        await sleep(400);
+        const again = listed().find((o) => clean(o.innerText || o.textContent) === optText) || pick();
+        if (again) {
+          await press(again);
+          await sleep(300);
+        }
+        if (isOpen()) await close();
+      }
+      if (isEmpty(f) && typeIn) {
+        typeIn.focus();
+        await setValue(typeIn, optText, { blur: false });
+        await sleep(600);
+        keyDown(typeIn, "ArrowDown", 40);
+        await sleep(150);
+        keyDown(typeIn, "Enter", 13);
+        await sleep(300);
+        if (isOpen()) await close();
+      }
+      // (Said only of a required one: the check after Fill would list it anyway.)
+      if (isRequired(f) && isEmpty(f)) return `picked "${optText}", but the list still shows no choice`;
+    }
     return null;
   }
 
@@ -1283,7 +1368,9 @@ export async function readPageForJob(mode = "read", data = {}) {
       if (r === "chosen") return null;
       // What the list showed, so the report says what was there to pick from.
       shown = seenItems.slice(0, 10).map((t) => `“${t}”`).join(", ") + (seenItems.length > 10 ? "…" : "");
-      if (hearAbout) return `no item matches "${w}" and no Other was found; the list showed ${shown}`;
+      // How did you hear: the list shows only the rows on screen (Sentara's ends at "I am a Current
+      // Sentara Health employee…": its "Job Board" / "Website" rows are further down), so it is
+      // searched below (the answer, then "Job Board", "Online"… "Other").
     }
     // 2. Search (type the answer, Enter) and click the matching item: the list didn't open, opened
     // empty (School or University and Skills show "No Items." until searched), or had no match in
@@ -1434,6 +1521,17 @@ export async function readPageForJob(mode = "read", data = {}) {
         if (dial && /^[\d(]/.test(v.trim())) v = `${dial[0]} ${v.trim()}`;
         if (el.maxLength > 0 && v.length > el.maxLength) v = v.slice(0, el.maxLength);
         await setValue(el, v);
+        // A box with its own format (Cognizant's Contact Number: pattern="[0-9]{10,16}") that the
+        // browser says the value doesn't match: a phone number as it asks (digits only, then with
+        // the country's code, then "+1…"). Anything else is left as typed (its check says so).
+        if (el.validity?.patternMismatch && /^\+?[\d\s().-]{7,}$/.test(v.trim())) {
+          const digits = v.replace(/\D/g, "");
+          for (const w of [digits, digits.length === 10 ? `1${digits}` : "", `+${digits.length === 10 ? "1" : ""}${digits}`]) {
+            if (!w || (el.maxLength > 0 && w.length > el.maxLength)) continue;
+            await setValue(el, w);
+            if (!el.validity.patternMismatch) break;
+          }
+        }
       }
       flash(el);
       return null;
@@ -1485,7 +1583,8 @@ export async function readPageForJob(mode = "read", data = {}) {
           // on Workday's disability list), then the box again. Never while it already shows the
           // answer: a second click would undo the first.
           const label = m.labels?.[0];
-          for (const target of [m, label || m, m]) {
+          // A web component's radio: its own input, then the component itself.
+          for (const target of [m, label || m.__jfHost || m, m.__jfHost || m]) {
             if (isChecked(m) !== want) await press(target);
             if (await holds(m, want)) break;
           }

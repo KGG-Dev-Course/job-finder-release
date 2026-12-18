@@ -84,6 +84,8 @@ export default {
     },
   ],
   fill: fillSmartRecruitersApply,
+  // The resume's jobs (their dates), for the Experience entries Easy Apply leaves open.
+  history: true,
   // Its Submit button is inside a web component's shadow root: clicked by the site's own submit.
   submitForm: submitSmartRecruiters,
   mainFrame: true,
@@ -669,7 +671,7 @@ export async function fillSmartRecruitersApply(values, labels, form = {}) {
   const ctx = window.__OC_CONTEXT__ && typeof window.__OC_CONTEXT__ === "object" ? window.__OC_CONTEXT__ : {};
   const answers = (Array.isArray(form.answers) ? form.answers : []).filter((a) => String(a.value ?? "").trim());
   const ans = new Map(answers.map((a) => [a.id, { ...a, value: String(a.value).trim() }]));
-  const report = { ok: true, filled: [], failed: [], skipped: [], opened: false, openedText: "", attached: "" };
+  const report = { ok: true, filled: [], failed: [], skipped: [], removed: [], opened: false, openedText: "", attached: "" };
   // A required field that could not be filled keeps Fill from going on to the next page.
   let blocked = false;
   const result = (label, reason, required = true) => {
@@ -702,6 +704,85 @@ export async function fillSmartRecruitersApply(values, labels, form = {}) {
         flash(box);
         result(a.label, null);
       }
+    }
+  };
+
+  /**
+   * Experience / Education entries Easy Apply read from the resume but left open in their edit form
+   * (a required date missing; its reader also makes entries of the resume's section headings, e.g.
+   * a company "Cloud & Automation" with no job title): while one is open, Next does nothing. A job
+   * of the resume (same company or title) gets its dates from the resume (form.history) and is
+   * saved; one that still can't be saved is cancelled (Easy Apply had only added it), and listed
+   * under Removed. The resume itself is attached either way.
+   */
+  const settleOpenEntries = async () => {
+    const H = form.history && typeof form.history === "object" ? form.history : {};
+    const jobs = (Array.isArray(H.work) ? H.work : []).filter((w) => clean(w?.title) || clean(w?.company));
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const openForms = () => deepAll("oc-experience-edit-form, oc-education-edit-form").filter((f) => shown(f) || deepIn(f, "*").some(shown));
+    const valueIn = (box, test) => {
+      const host = deepIn(box, `[data-test="${test}"]`)[0];
+      return host ? clean(host.getAttribute("value") || fieldOf(host)?.value || "") : "";
+    };
+    const btnIn = (box, test) => {
+      const host = deepIn(box, `[data-test="${test}"]`)[0];
+      return host ? deepIn(host, "button").find(shown) || host : null;
+    };
+    // A month-year field (spl-date-field type="month-year"): typed in the first format it takes
+    // (its wrapper loses ng-invalid, or the field shows a value).
+    const setMonthYear = async (host, d) => {
+      const input = host && fieldOf(host);
+      if (!input || !d?.year) return false;
+      const m = Number(d.month) || 1;
+      const ok = () => !host.closest("oc-datepicker")?.classList.contains("ng-invalid") || !!clean(host.getAttribute("value"));
+      for (const v of [`${pad2(m)}/${d.year}`, `${MONTHS[m - 1]} ${d.year}`, `${d.year}-${pad2(m)}`]) {
+        await typeInto(input, v);
+        await sleep(300);
+        if (ok()) return true;
+      }
+      return false;
+    };
+    const gone = async (box) => !!(await waitFor(() => !box.isConnected || !openForms().includes(box), 3000));
+    for (const box of openForms().slice(0, 8)) {
+      if (!box.isConnected) continue;
+      const exp = box.tagName === "OC-EXPERIENCE-EDIT-FORM";
+      const kind = exp ? "Experience" : "Education";
+      const title = exp ? valueIn(box, "job-title-autocomplete") : "";
+      const company = exp ? valueIn(box, "company-autocomplete") : "";
+      const name = [title, company].filter(Boolean).join(" at ") || "an entry with no title";
+      let dated = false;
+      if (exp && title) {
+        const same = (a, b) => !!a && !!b && (low(a) === low(b) || low(a).includes(low(b)) || low(b).includes(low(a)));
+        const w = jobs.find((x) => same(x.company, company) && (!title || !x.title || same(x.title, title))) || jobs.find((x) => same(x.company, company)) || jobs.find((x) => same(x.title, title));
+        if (w?.from?.year) {
+          const from = deepIn(box, '[data-test="experience-date-from"] spl-date-field, spl-date-field[id^="exp-from"]')[0];
+          const to = deepIn(box, '[data-test="experience-date-to"] spl-date-field, spl-date-field[id^="exp-to"]')[0];
+          dated = await setMonthYear(from, w.from);
+          if (dated && w.current) {
+            const cur = deepIn(box, '[data-test="experience-current"] input[type="checkbox"], [data-test="experience-current"] spl-checkbox')[0];
+            if (cur && !isChecked(cur)) await click(choiceTarget(cur));
+          } else if (dated && w.to?.year) dated = await setMonthYear(to, w.to);
+        }
+      }
+      // Save (it stays open while something required is missing).
+      const save = btnIn(box, exp ? "experience-save" : "education-save");
+      if (save && (dated || (exp ? title && company : true))) {
+        await click(save);
+        if (await gone(box)) {
+          report.filled.push(`${kind}: ${name}${dated ? " (dates from your resume)" : ""}`);
+          continue;
+        }
+      }
+      const cancel = btnIn(box, exp ? "experience-cancel" : "education-cancel");
+      if (cancel) {
+        await click(cancel);
+        if (await gone(box)) {
+          report.removed.push(`${kind}: ${name} (Easy Apply read it from the resume without ${title ? "its dates" : "a job title"})`);
+          continue;
+        }
+      }
+      result(kind, `${name} is open on the page with a required field missing: fill it and Save (or Cancel it), click Next, then Fill again`);
     }
   };
 
@@ -916,6 +997,7 @@ export async function fillSmartRecruitersApply(values, labels, form = {}) {
     if (feats.educationRequired && !deepAll("oc-education-entry").length) result("Education", "no entry (Easy Apply didn't read one from the resume): add one on the page (Education → Add)");
 
     await fillConsents();
+    await settleOpenEntries();
 
     // Next: the Preliminary questions (a job without them has Submit here instead).
     const next = buttonOf('[data-test="footer-next"]');

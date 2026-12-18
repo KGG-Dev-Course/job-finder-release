@@ -384,7 +384,10 @@ export async function openWorkdayApply(root, account) {
   const inApply = () => /\/apply(\/|$)/.test(location.pathname);
   const accountStep = () => /create account|sign in/i.test(activeStep());
   const ready = () => createForm() || signInForm() || emailChoice() || (activeStep() && !accountStep() && stepFields());
-  if ((inApply() || accountStep()) && !ready()) await until(ready, 30000, 250);
+  // Workday's own Sign In page (…/login?redirect=…/apply/applyManually: NVIDIA, Stryker) draws its
+  // ways to sign in (Google / LinkedIn / "Sign in with email") after the page: waited for too.
+  const onLogin = () => /\/login\/?$/.test(location.pathname);
+  if ((inApply() || accountStep() || onLogin()) && !ready()) await until(ready, 30000, 250);
   // Fields that just rendered: a moment for the page to settle (typing earlier may be wiped).
   if (createForm() || signInForm()) await sleep(1000);
 
@@ -410,6 +413,8 @@ export async function openWorkdayApply(root, account) {
       return { ok: true, opened: false, step };
     }
     if (/review/i.test(step)) return { ok: false, error: "This is the Review step of the Workday application: check it, then click Submit there." };
+    // Workday's own error page in the step ("Something went wrong. Please refresh the page and then try again.").
+    if (/something went wrong/i.test(document.body?.innerText || "")) return { ok: false, error: `Workday shows "Something went wrong" on its ${step} step: reload the page (the application stays saved), then Scrape questions again.` };
     return { ok: false, error: `No questions on this step of the Workday application (${step}): check it, then click Save and Continue there and Scrape again.` };
   }
 
@@ -627,8 +632,12 @@ export async function openWorkdayApply(root, account) {
   }
 
   // Still loading (the app renders after the page): the next call looks again.
-  const any = await until(() => q("applyManually") || createForm() || signInForm() || activeStep() || q("adventureButton") || continueButton(), 10000);
+  const any = await until(() => q("applyManually") || createForm() || signInForm() || emailChoice() || activeStep() || q("adventureButton") || continueButton(), 10000);
   if (any) return { ok: true, again: true, did: "" };
+  // The job was taken down: Workday shows "The page you are looking for doesn't exist."
+  if (/page you are looking for (doesn.t|does not) exist|job (posting )?(is )?no longer available|position has been filled/i.test(document.body?.innerText || "")) {
+    return { ok: false, error: "This Workday job is gone (Workday says the page doesn't exist, or the job is no longer available): skip it." };
+  }
   return { ok: false, error: "No Apply or Continue Application button on this tab. Open the Workday job page (wait for it to load), then Scrape questions again." };
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Link Scraper",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "description": "Goes through job sites (Jobright, Toptal) one job at a time: reads each job's page, sends it to Job Finder, which scores it against your resume, and keeps it in Project links or deletes it by Job Finder's minimum match. Other sites' links are kept for a CSV.",
   "icons": {
     "16": "icons/icon16.png",
