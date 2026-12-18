@@ -8,7 +8,22 @@ session (`/add-dir ../generator5`) before changing anything there. RELEASING.md 
 Don't edit `extensions/` or the README's `<!-- release:downloads -->` block by hand: the release
 tool rewrites both. The rest of the README is ordinary text.
 
-## Making a release
+## Automatic releases
+
+Releases normally happen on GitHub. The source's **Release** workflow
+(`generator5/.github/workflows/release.yml`) runs when a commit reaches generator5's `main`.
+It uses `tools/ci-plan.mjs` to decide the tag. A new app version gets `v<app>`, built on Windows
+and Mac runners. A new extension or Mouse server gets `v<app>-ext.<n>`, with the installers
+reused from the latest release. With nothing new, it doesn't release. It then runs
+`tools/release.mjs` and pushes this repository's `dev` branch, so pull `dev` before changing
+anything here. It needs the generator5 secret `RELEASE_TOKEN` (RELEASING.md).
+
+When asked to release, the versions are bumped and committed as in step 1 below. Then the user
+merges generator5's `dev` into `main` (their PR, not ours), and the workflow does the rest. Use
+the steps below only when the workflow can't be used, or when the user asks for a release from
+this computer.
+
+## Making a release from this computer
 
 When asked to release (e.g. "release 2.0.2: fixed Workday sign-in"):
 

@@ -58,6 +58,34 @@ write for `--build-mac`; contents: read).
 | `--draft` | Create a draft release. Publish it on GitHub yourself. |
 | `--allow-secrets` | Publish even when the secret check finds something. |
 
+## Automatic releases (GitHub Actions)
+
+The source project's **Release** workflow (`generator5/.github/workflows/release.yml`) releases
+by itself when a version bump reaches the source's `main` branch. Everything runs on GitHub, so
+no local computer is needed. [`tools/ci-plan.mjs`](tools/ci-plan.mjs) compares the source's versions with the files of
+this repository's latest release, and the workflow then:
+
+| What is new | Release | Installers |
+|---|---|---|
+| Job Finder version (`desktop-app/package.json`) | `v<version>` | built on Windows and Mac runners |
+| Only an extension or the Mouse server | `v<version>-ext.<n>` | reused from the latest release; a new Mouse server version is built |
+| Nothing | none | – |
+
+It then runs `tools/release.mjs` with the same checks as a release made by hand, pushes the
+README and `extensions/` to this repository's `dev` branch, and checks the published release.
+
+- **Setup (once):** create a fine-grained token for this repository only, with
+  *Contents: Read and write*. Add it to the source repository as the Actions secret
+  `RELEASE_TOKEN`. The organization that owns this repository must allow fine-grained tokens.
+  Otherwise use a classic token with the `repo` scope.
+- **Release notes** are the subjects of the new source commits. To write them yourself, run the
+  workflow by hand: Actions → Release → Run workflow.
+- **A release that failed half-way:** run the workflow by hand with *replace* ticked. It rebuilds
+  and releases the current Job Finder version again.
+- The README on `main` changes when `dev` is merged into `main` here, as before.
+
+The steps below make a release from this computer instead.
+
 ## What the tool checks
 
 - The source's shared extension files are in sync (`scripts/sync-shared.mjs --check`).
@@ -77,6 +105,7 @@ RELEASING.md            this file
 release.config.json     source folder, branch, which parts to release
 extensions/             the unpacked extensions (written by the tool)
 tools/release.mjs       the release tool
+tools/ci-plan.mjs       decides what the source's Release workflow releases (tag, builds, reuse)
 tools/lib/zip.mjs       zip writer/reader (for the extension zips and the Mac artifacts)
 tools/lib/github.mjs    GitHub API client and token lookup
 out/                    built zips and the downloaded Mac installers (git-ignored)
